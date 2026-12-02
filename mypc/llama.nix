@@ -19,6 +19,30 @@ in
   systemd.services."llama-swap".serviceConfig = {
     Group = "docker";
   };
+
+  # llama-swap has no sleep awareness: hook systemd's pre-sleep slot
+  # (systemd.special, sleep.target) and unload every model there.
+  # sleep.target waits for this unit, so suspend is delayed by the unload:
+  # the strata containers take up to unloadTimeout (150s) via
+  # `docker stop --timeout 120`.
+  systemd.services."llama-swap-pre-sleep" = {
+    description = "Unload llama-swap models before suspend";
+    wantedBy = [ "sleep.target" ];
+    before = [ "sleep.target" ];
+    after = [ "llama-swap.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      # Must exceed the curl --max-time below: a systemd timeout would kill
+      # the unload mid-flight and let suspend race the model teardown.
+      TimeoutSec = 200;
+    };
+    # `|| true`: llama-swap down must not fail the unit, a failed unit
+    # ordered before sleep.target aborts the suspend.
+    script = ''
+      ${pkgs.curl}/bin/curl --silent --show-error --max-time 180 \
+        -X POST http://127.0.0.1:${toString port}/api/models/unload || true
+    '';
+  };
   services.llama-swap = {
     enable = true;
     listenAddress = "0.0.0.0";
