@@ -39,6 +39,9 @@ let
       contextWindow = 32768;
     }
   ];
+
+  # containers/searxng: マイクロVMのプライベートネットワーク側 (ホストからのみ到達、TLS 連鎖不要)
+  searxngAddress = "192.168.64.4";
 in
 {
   home.packages = [ pi.packages.${pkgs.stdenv.hostPlatform.system}.pi ];
@@ -63,5 +66,14 @@ in
     defaultThinkingLevel = "off";
     quietStartup = true;
     theme = "dark";
+    # pi-web-access が web_search / fetch_content を登録する (初回起動時に npm からインストール)
+    packages = [ "npm:pi-web-access" ];
+  };
+
+  # SearXNG を最優先かつ専用に使う。ssrf.allowRanges が無いと LAN アドレスは SSRF ガードで拒否される
+  home.file.".pi/agent/web-search.json".source = json.generate "pi-web-search.json" {
+    searxngBaseUrl = "http://${searxngAddress}:8080";
+    provider = "searxng";
+    ssrf.allowRanges = [ "192.168.64.0/24" ];
   };
 }
