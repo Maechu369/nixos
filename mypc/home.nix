@@ -4,6 +4,7 @@
   plasma-manager,
   nixvim,
   oh-my-pi,
+  pi,
   username,
   ip,
   xremap,
@@ -16,6 +17,7 @@
     ../component/home
     ../component/home/desktop
     ./omp.nix
+    ./pi.nix
     ./nixvim.nix
   ];
   xdg.userDirs.enable = true;

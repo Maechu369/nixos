@@ -1,3 +1,4 @@
 secrets-patterns.txt
 mypc/llama.nix:.*strata-key.*
 mypc/omp.nix:.*api = "openai-completions"
+mypc/pi.nix:.*api = "openai-completions"

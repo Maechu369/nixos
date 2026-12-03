@@ -331,6 +331,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-darwin-x64_2": {
+      "locked": {
+        "lastModified": 1788334797,
+        "narHash": "sha256-nskSa8kDimM7F0VFSP8IdoSNo4G0vKzOtxwvOFpoGDI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c19db427a1fdfc7591c0b0baeb4665dcef2c61da",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-26.05-darwin",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "nixpkgs-lib": {
       "locked": {
         "lastModified": 1793504054,
@@ -409,6 +425,27 @@
         "type": "github"
       }
     },
+    "pi": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-darwin-x64": "nixpkgs-darwin-x64_2"
+      },
+      "locked": {
+        "lastModified": 1796226071,
+        "narHash": "sha256-RP6SFs4IZjb5+R0AWUy/6YTPTb6CxWZRwtrbFDiwjiM=",
+        "owner": "earendil-works",
+        "repo": "pi",
+        "rev": "b66413a897a35c31c07dbbba224285012d6e4a04",
+        "type": "github"
+      },
+      "original": {
+        "owner": "earendil-works",
+        "repo": "pi",
+        "type": "github"
+      }
+    },
     "plasma-manager": {
       "inputs": {
         "home-manager": [
@@ -442,6 +479,7 @@
         "nixpkgs": "nixpkgs",
         "nixvim": "nixvim",
         "oh-my-pi": "oh-my-pi",
+        "pi": "pi",
         "plasma-manager": "plasma-manager",
         "sops-nix": "sops-nix",
         "xremap": "xremap"
