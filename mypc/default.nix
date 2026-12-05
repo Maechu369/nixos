@@ -16,6 +16,7 @@ let
     nixvim
     microvm
     oh-my-pi
+    pi
     ;
 in
 {
@@ -44,7 +45,7 @@ in
             sops-nix.homeManagerModules.sops
             oh-my-pi.homeManagerModules.default
           ];
-          extraSpecialArgs = { inherit username xremap; };
+          extraSpecialArgs = { inherit username xremap pi; };
           users."${username}" = ./home.nix;
         };
       }
