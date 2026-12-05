@@ -172,6 +172,10 @@ in
               -e KV=int8
               -e CONTEXT=128k
               -e API_KEY=${strata-key}
+              # エンジン起動ごとのGEMMウォームアップ（実測10秒〜5分）を
+              # スキップする。初回プロンプトが1〜2.5秒のライブラリ読み込みを
+              # 払うだけで、ロード〜初トークンが大幅に短縮される。
+              -e STRATA_PREFILL_WARM=0
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -196,6 +200,7 @@ in
               -e KV=int8
               -e CONTEXT=128k
               -e API_KEY=${strata-key}
+              -e STRATA_PREFILL_WARM=0
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -220,6 +225,7 @@ in
               -e KV=int8
               -e CONTEXT=128k
               -e API_KEY=${strata-key}
+              -e STRATA_PREFILL_WARM=0
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
