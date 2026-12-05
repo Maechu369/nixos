@@ -71,7 +71,7 @@ in
   home.file.".pi/agent/settings.json".source = json.generate "pi-settings.json" {
     defaultProvider = "llama-swap";
     defaultModel = "swift1.5-flash-next:125b-a6b";
-    defaultThinkingLevel = "none";
+    defaultThinkingLevel = "off";
     quietStartup = true;
     theme = "dark";
     # pi-web-access が web_search / fetch_content を登録する (初回起動時に npm からインストール)
