@@ -176,6 +176,11 @@ in
               # スキップする。初回プロンプトが1〜2.5秒のライブラリ読み込みを
               # 払うだけで、ロード〜初トークンが大幅に短縮される。
               -e STRATA_PREFILL_WARM=0
+              # 40GB expert arena への MADV_HUGEPAGE 要求を毎回スキップする。
+              # defrag=madvise 下では断片化時にフォルトごとに direct compaction が走
+              # り、ロードが数分ストールする既知問題 (strata #2126/#771)。エンジン側の
+              # フリーブロックチェックは甘く、通過するとストールしたため無効化する。
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -201,6 +206,7 @@ in
               -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -226,6 +232,7 @@ in
               -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
