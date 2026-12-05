@@ -168,7 +168,7 @@ in
               -v /strata-data:/data
               -e PRESET=qwen4-35b-a3b
               -e FAMILY=qwen4-35b-a3b
-              -e MODEL=Ultra
+              -e MODEL=UD-Q4_K_XL
               -e KV=int8
               -e CONTEXT=128k
               -e API_KEY=${strata-key}
