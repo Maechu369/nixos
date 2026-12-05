@@ -10,7 +10,7 @@ let
   domain = "llama.home.arpa";
   port = 8081;
   strata-key = "passwordpassword";
-  strata-image = "ghcr.io/niko1221/strata:0.2.21-cuda13";
+  strata-image = "ghcr.io/niko1221/strata:0.2.24-cuda13";
 in
 {
   hardware.nvidia-container-toolkit = {
@@ -155,6 +155,30 @@ in
           '';
           aliases = [ "gemma4:12b" ];
         };
+        "qwen4:35b-a3b" = {
+          cmd = ''
+            ${docker} run
+              --rm
+              --name strata
+              --device=nvidia.com/gpu=all
+              -p 127.0.0.1:18081:8080
+              --ulimit memlock=-1:-1
+              --shm-size 2g
+              --stop-timeout 120
+              -v /strata-data:/data
+              -e PRESET=qwen4-35b-a3b
+              -e FAMILY=qwen4-35b-a3b
+              -e MODEL=Ultra
+              -e KV=int8
+              -e CONTEXT=128k
+              -e API_KEY=${strata-key}
+              ${strata-image}
+          '';
+          proxy = "http://127.0.0.1:18080";
+          cmdStop = "${docker} stop --timeout 120 strata";
+          unloadTimeout = 150;
+          aliases = [ "qwen4:35b-a3b" ];
+        };
         "swift1.5-flash-next:125b-a6b" = {
           cmd = ''
             ${docker} run
@@ -166,6 +190,7 @@ in
               --shm-size 2g
               --stop-timeout 120
               -v /strata-data:/data
+              -e PRESET=swift1.5
               -e FAMILY=swift
               -e MODEL=IQ3_XXS
               -e KV=int8
@@ -189,6 +214,7 @@ in
               --shm-size 2g
               --stop-timeout 120
               -v /strata-data:/data
+              -e PRESET=qwen3.8fn
               -e FAMILY=qwen
               -e MODEL=IQ3_XXS
               -e KV=int8
