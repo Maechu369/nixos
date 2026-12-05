@@ -4,6 +4,17 @@
 let
   json = pkgs.formats.json { };
 
+  # pi/ (ast, lsp) 用の外部バイナリ。
+  #   ast-grep : ast_grep / ast_edit (tree-sitter 50+ 言語)
+  #   nixd     : .nix の LSP (diagnostics / rename / willRenameFiles)
+  #   typescript-language-server, basedpyright, rust-analyzer, gopls, bash-language-server
+  #   は使ってから追加する (lsp.json で servers の追加・差し替えも可能)。
+  lspPackages = with pkgs; [
+    ast-grep
+    nixd
+    typescript-language-server
+  ];
+
   # contextWindow は llama.nix の -c / CONTEXT 設定に合わせる
   models = [
     {
@@ -44,7 +55,12 @@ let
   searxngAddress = "192.168.64.4";
 in
 {
-  home.packages = [ pi.packages.${pkgs.stdenv.hostPlatform.system}.pi ];
+  home.packages = [ pi.packages.${pkgs.stdenv.hostPlatform.system}.pi ] ++ lspPackages;
+
+  # 構造化編集 (ast_grep / ast_edit) と LSP (lsp) のツールを追加。
+  # ~/.pi/agent/extensions/<dir>/index.ts 形式で自動発見される。
+  home.file.".pi/agent/extensions/ast".source = ./ast;
+  home.file.".pi/agent/extensions/lsp".source = ./lsp;
   home.file.".pi/agent/models.json".source = json.generate "pi-models.json" {
     providers.llama-swap = {
       baseUrl = "http://localhost:8081/v1";

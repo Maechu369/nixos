@@ -17,7 +17,7 @@
     ../component/home
     ../component/home/desktop
     ./omp.nix
-    ./pi.nix
+    ./pi/defaults.nix
     ./nixvim.nix
   ];
   xdg.userDirs.enable = true;
