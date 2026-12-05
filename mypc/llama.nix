@@ -170,7 +170,7 @@ in
               -e FAMILY=qwen4-35b-a3b
               -e MODEL=UD-Q4_K_XL
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               # エンジン起動ごとのGEMMウォームアップ（実測10秒〜5分）を
               # スキップする。初回プロンプトが1〜2.5秒のライブラリ読み込みを
@@ -198,7 +198,7 @@ in
               -e FAMILY=swift
               -e MODEL=IQ3_XXS
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
               ${strata-image}
@@ -223,7 +223,7 @@ in
               -e FAMILY=qwen
               -e MODEL=IQ3_XXS
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
               ${strata-image}
