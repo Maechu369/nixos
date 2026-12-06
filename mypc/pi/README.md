@@ -1,11 +1,13 @@
 # pi
 
 Pi (earendil-works/pi) 用の拡張。Pi 本体には無い **構造化編集** と **LSP** をツールとして追加する。
+`tmux-status/` はツールを増やさず、1 ターン完了を tmux とスマホへ通知する。
 
 | 拡張 | ツール | 依存バイナリ |
 |---|---|---|
 | `ast/` | `ast_grep`, `ast_edit` | `ast-grep` (nixpkgs `ast-grep`, 互換名 `sg`, 環境変数 `PI_AST_GREP` でパス指定可) |
 | `lsp/` | `lsp` (+ `/lsp` コマンド) | 言語ごと: `nixd`, `typescript-language-server`, `basedpyright-langserver`, `rust-analyzer`, `gopls`, `bash-language-server`, `yaml-language-server`, `lua-language-server`, `vscode-*-language-server` |
+| `tmux-status/` | (ツールなし・イベントのみ) | `tmux` (配送側が `notify-send` / `curl` / `jq`) |
 
 `pi/defaults.nix` が `~/.pi/agent/extensions/{ast,lsp}` へ配置し、`ast-grep` / `nixd` / `typescript-language-server` を
 `home.packages` に入れる。他の言語サーバーは使ってから `pi/defaults.nix` の `lspPackages` に追加する。
@@ -133,6 +135,87 @@ bad.nix:1:3 warn attribute `pkgs` of argument is not used [sema-unused-def-lambd
 ```
 
 セッション中の出し入れは `/tools`。`/lsp status` で起動中のサーバー一覧、`/lsp restart` で再起動。
+
+## tmux-status: 1 ターン完了の通知
+
+「pi が 1 ターンを終えた」を tmux とスマホへ届ける。判定は pi 側にしか無い。
+
+```
+窓名 / pane タイトル : pi の起動 (zsh → π - mypc) と終了にしか変わらない。1 ターン完了は現れない
+window-renamed フック: ターミナルタスク (ビルド等) の開始・終了を検知する既存の仕組み。pi には効かない
+agent_settled        : 1 ターン完了の公式な最終合図 (自動 retry / compaction / follow-up を
+                        全部こなして、pi が勝手に走り続けない状態に到達した)。聞くのはこれだけ
+```
+
+### コードの所在
+
+| 役割 | 場所 |
+|---|---|
+| 完了の判定と呼び出し | `pi/tmux-status/index.ts` — `agent_settled` で `@pi_done=✔` を窓に書き、`display-message -a` を出し、`notify.sh` を呼ぶ |
+| 配送先の決定 | `component/home/default.nix` の `notifyScript` (`pkgs.writeShellScript "tmux-notify"`) → `xdg.configFile."tmux/notify.sh"`。**静的な `component/home/tmux/notify.sh` は廃止** |
+| 窓一覧の表示とフック | `component/home/tmux/tmux.conf` — `window-status-format` の `✔` と `window-renamed` フック |
+| 秘密 (Discord URL) | `mypc/pi/notify.nix` (sops secret) → 値は `secrets/secret.yaml` の `discord-webhook` キー |
+| 配置 | `pi/defaults.nix` が `~/.pi/agent/extensions/tmux-status` に置く |
+
+`notify.sh` の引数 (位置で決まる):
+
+```
+notify.sh <SESSION> <WINDOW> <WINDOW_NAME> <ACTIVE> <KIND> <ATTACHED>
+                                        拡張は "pi" を、window-renamed フックは "rename" を渡す
+```
+
+### 設定
+
+- **Discord webhook**: `sops secrets/secret.yaml` に `discord-webhook: "https://discord.com/api/webhooks/<id>/<token>"` を追加して switch。
+  sops-nix が `/run/secrets/discord-webhook` を **0400 hiroki** でデコードする (`mypc/pi/notify.nix`)。
+  生成スクリプトは store 内で world-readable なので **URL を書かない** (実行時に読むだけ)。
+- 無効化: `PI_TMUX_STATUS=0` (拡張側)。検証用の差し替え: `PI_NOTIFY_SECRET` / `PI_NOTIFY_STATE` / `PI_NOTIFY_DEBOUNCE`。
+- 10 秒集約の状態: `~/.local/state/tmux-notify/last`、失敗ログ: `~/.local/state/tmux-notify/log` (成功時は何も書かない)。
+
+### 通知される条件
+
+| 通知先 | 条件 |
+|---|---|
+| tmux 窓一覧の `✔` | `agent_settled` (Esc 中断 `aborted` は立てない)。次の `agent_start` で消える。セッション終了でも消す |
+| tmux `display-message -a` | 同上。全クライアントのステータス行に一瞬出るだけ |
+| デスクトップ `notify-send` | `WINDOW_ACTIVE=0` **または** `SESSION_ATTACHED=0` |
+| **スマホ (Discord)** | 上のゲート **かつ** `KIND=pi` **かつ** 前回送信から 10 秒以上 **かつ** `/run/secrets/discord-webhook` が読めて空でなく **かつ** curl が成功 |
+
+`agent_end` は使わない — 自動 retry / compaction / queued follow-up がまだ続くので完了ではない。
+
+**`#{window_active}` の意味**は「そのセッションのカレント窓か」で、「画面に出ているか」ではない。
+未接続セッションのカレント窓は `1` になる (実測)。だから `window_active` だけだと 1 セッション 1 窓の pi が
+何も通知しない。`session_attached=0` を足して「見ていない場所」にしている。
+
+### 検証
+
+```bash
+# 配送だけ叩く (第 5 引数が pi なのでスマホに飛ぶ)
+~/.config/tmux/notify.sh 0 2 "test" 1 pi 0     # 未接続セッション → 飛ぶ
+~/.config/tmux/notify.sh 0 2 "test" 1 pi 1     # 見ている窓 → 飛ばない
+~/.config/tmux/notify.sh 0 2 "test" 0 rename 0 # 窓名検知 → デスクトップだけ
+
+cat ~/.local/state/tmux-notify/log            # 失敗のみ。curl のメッセージにトークンは出ない
+
+# 分離サーバで全経路 (稼働中の tmux サーバを汚さない)
+tmux -L t new-session -d -s t -c /tmp && tmux -L t source-file ~/.config/tmux/tmux.conf
+tmux -L t send-keys -t t:0.0 "pi -e ~/.pi/agent/extensions/tmux-status/index.ts" Enter; sleep 12
+tmux -L t send-keys -t t:0.0 "1から5まで数えて" Enter
+tmux -L t show-options -w -t t:0 | grep pi_done   # ✔ が出たら完了検知成功
+tmux -L t kill-server
+```
+
+### 運用の注意
+
+- **`prefix r` 必須**。`window-renamed` フックは source 時に更新される (古い hook が残ると第 6 引数を渡さない)。
+  拡張の変更是 pi 再起動。
+- 10 秒集約は**セッション全体で 1 通**。短時間に複数セッションが完了したら最初の 1 通だけスマホに出て、
+  残りは `✔` だけになる (`PI_NOTIFY_DEBOUNCE=0` で無効化)。
+- Discord 側の制約: webhook あたり約 30 通/60 秒、チャネル共通 5 通/5 秒、`content` 2000 文字、`429` + `Retry-After`。
+  webhook URL は**書き込み専用**の秘密 (読取権限は無い)。`notify.sh` は 1 回叩いて終わり — 常駐プロセスも状態も無い。
+- 窓名は書き換えない (`rename-window` しない)。手動設定に切り替わると pane タイトル = 実行中プログラムの追従が止まり、
+  ターミナルタスクの検知が壊れる。窓名は pane タイトル追従に任せ、拡張はそこへ書き込まない。
+- tmux の内側でだけ動く (`TMUX` と `TMUX_PANE` が無いと no-op。SSH 直結・CI では通知しない)。
 
 ## Nix 側で必要なタイミング
 
