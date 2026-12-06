@@ -2,6 +2,7 @@
 
 Pi (earendil-works/pi) 用の拡張。Pi 本体には無い **構造化編集** と **LSP** をツールとして追加する。
 `tmux-status/` はツールを増やさず、1 ターン完了を tmux とスマホへ通知する。
+`agents/` はサブエージェント定義 (omp の `task` 相当を `@tintinweb/pi-subagents` で動かす)。
 
 | 拡張 | ツール | 依存バイナリ |
 |---|---|---|
@@ -11,6 +12,78 @@ Pi (earendil-works/pi) 用の拡張。Pi 本体には無い **構造化編集** 
 
 `pi/defaults.nix` が `~/.pi/agent/extensions/{ast,lsp}` へ配置し、`ast-grep` / `nixd` / `typescript-language-server` を
 `home.packages` に入れる。他の言語サーバーは使ってから `pi/defaults.nix` の `lspPackages` に追加する。
+
+## サブエージェント (omp 相当)
+
+Pi 本体はサブエージェントを同梱しない (README: "skips features like sub-agents and plan mode")。
+omp の `task` と同じ形を `@tintinweb/pi-subagents` (npm パッケージ) + `pi/agents/*.md` で再現する。
+
+| omp | この構成 |
+|---|---|
+| 組み込み `task` / `wait` | `Agent` / `get_subagent_result` / `steer_subagent` / `SubagentWorkflow` (拡張が登録) |
+| バッチ `{ context, tasks[] }` / 1 呼び出し 1  Spawn | `Agent({subagent_type, prompt})` を 1 メッセージに複数、`SubagentWorkflow` の `parallel()/pipeline()` |
+| `async.enabled` 既定 background | `backgroundByDefault = true` |
+| `task.maxConcurrency` 32 | `maxConcurrent = 4` (llama-swap は 1 GPU 交互ロード) |
+| `task.maxRecursionDepth` 1 | `maxSubagentDepth = 1` |
+| 隔離 worktree (apfs/btrfs/zfs/ovnfs) + patch/branch 合流 | `isolation: worktree` (`tmpdir()/pi-agent-<id>` に作り、完了時に branch へ commit) |
+| bundled `scout/reviewer/security-reviewer/task/sonic` | `pi/agents/{scout,reviewer,security-reviewer,task,sonic}.md` |
+| `agent://<id>` 成果物 (`yield` + JSON schema) | 子ごとの `.output` transcript + `/agents` の conversation viewer |
+| Agent Hub (`Alt+A`) | `FleetView` + `/agents` (live transcript / steer / stop) |
+| 子コストの集計 | `reportUsage = true` → 親の `/cost` に載る |
+| `smol` role (子用に安いモデル) | **使わない** — `model:` を書かないので子は親のモデルを inherit。落としたい子だけ 1 行 pin する |
+
+### 置き方
+
+```
+pi/defaults.nix   packages += npm:@tintinweb/pi-subagents   (初回起動時に npm からインストール = ネット必須)
+                home.file.".pi/agent/agents"      = ./agents          (グローバル定義)
+                home.file.".pi/agent/subagents.json" = json.generate  (拡張自身の設定)
+pi/agents/*.md   frontmatter: name / description / tools / max_turns / isolation / exclude_extensions
+                 (model: は意図的に無し → 親を inherit)
+```
+
+- 定義の優先は project (`<repo>/.pi/agents/`) > global (`~/.pi/agent/agents/`)。repo ごとに差し替えてよい。
+- `subagents.json` は pi の `settings.json` と**別ファイル**。`settings.json` は home-manager が生成する
+  read-only symlink なので、拡張の恒久設定は必ずここに書く (`/agents` メニューからの保存は read-only では
+  失敗して "session only; failed to persist" になる — 恒久値は nix 側で宣言)。
+- worktree は `tmpdir()` にできるので repo 内に増えない (`git worktree list` で見えて、完了時に片付く)。
+- **モデルは 5 体とも未指定** = 子は親セッションのモデルを inherit する (tintinweb の既定が `model:` 無し)。
+  omp の `smol` role のように子だけ安いモデルへ落としたいときだけ frontmatter へ 1 行足す:
+  `model: llama-swap/gemma4:12b` — その id は `defaults.nix` の `models` 列挙に存在すること
+  (解決しないと親に落ちて `(unavailable, fallback: inherit)` と表示される)。
+- `model:` を書いた frontmatter は**権威** — 書き込み側の `Agent({ model })` は frontmatter が無いときだけ効く
+  (`/agents → Agent types` のモデル列が `(→ provider/id)` なら別の provider に解決されている)。
+
+### サブエージェント完了をスマホ (Discord) へ飛ばさない
+
+`@tintinweb/pi-subagents` は**子セッションでも拡張を bind** する (frontmatter に `extensions:` /
+`exclude_extensions:` があるほど明示的)。放置すると tmux-status が子セッションでも発火し、
+fan-out 10 回 = 最大 10 通がスマホへ飛ぶ (子は親と同じ pane なので `✔` も書き換える)。門は 2 段:
+
+| 段 | 場所 | 仕掛け |
+|---|---|---|
+| 1 | `pi/tmux-status/index.ts` | `agent_*` / `session_*` の handler を `ctx.hasUI` (対話ホスト = TUI/RPC) に限定。実測: `pi -p` の子は `mode=print hasUI=false` |
+| 2 | `pi/agents/*.md` | `exclude_extensions: tmux-status` — 子に通知拡張を load させない |
+
+実測 (分離 tmux サーバ `tmux -L t`、`PI_NOTIFY_SECRET=/dev/null` で Discord 送信は止め、
+`PI_NOTIFY_STATE` への `last` 書き込みを「通知が発生した」の判定に使う):
+
+| run | 拡張 | mode | 結果 |
+|---|---|---|---|
+| C | 旧 (無修正) | print (子と同じ条件) | `last` 更新 = **通知あり** (これが飛ぶはずだった) |
+| D | 新 (`ctx.hasUI` 門) | print | `last` 更新なし = **通知なし** |
+| E | 新 | tui (対話の親) | `@pi_done ✔` + `last` 更新 = **従来どおり通知** |
+
+```
+tmux -L t new-session -d -s t -c /tmp && tmux -L t source-file ~/.config/tmux/tmux.conf
+# D: 子と同じ print モードで走らせて通知が出ないことを確認
+tmux -L t send-keys -t t:0.0 "PI_NOTIFY_SECRET=/dev/null PI_NOTIFY_STATE=/tmp/n pi -e ~/nixos/mypc/pi/tmux-status/index.ts --provider llama-swap --model gemma4:12b -p 'ok'" Enter
+# E: 対話 TUI では従来どおり ✔ と通知が出ることを確認
+tmux -L t send-keys -t t:0.0 "pi -e ~/nixos/mypc/pi/tmux-status/index.ts --provider llama-swap --model gemma4:12b" Enter
+```
+
+`ctx.hasUI` にしている理由: `pi --mode rpc` (hasUI=true) の統合は生かし、`pi -p` / `--mode json`
+(両方 false) を落とすため。`ctx.mode == "tui"` に絞ると RPC 統合まで落ちる。
 
 ## ast_grep / ast_edit
 
@@ -183,6 +256,9 @@ notify.sh <SESSION> <WINDOW> <WINDOW_NAME> <ACTIVE> <KIND> <ATTACHED>
 
 `agent_end` は使わない — 自動 retry / compaction / queued follow-up がまだ続くので完了ではない。
 
+**サブエージェントは通知しない** — 上の 2 段の門 (`ctx.hasUI` と agents の `exclude_extensions:`) を通る。
+親の 1 ターンが 1 通。background の fan-out は親の turn が settle したときにまとめて 1 通 (10 秒集約)。
+
 **`#{window_active}` の意味**は「そのセッションのカレント窓か」で、「画面に出ているか」ではない。
 未接続セッションのカレント窓は `1` になる (実測)。だから `window_active` だけだと 1 セッション 1 窓の pi が
 何も通知しない。`session_attached=0` を足して「見ていない場所」にしている。
@@ -226,3 +302,6 @@ tmux -L t kill-server
 2. **外部バイナリの追加** (`lspPackages` へ `basedpyright`, `rust-analyzer`, `gopls`, `bash-language-server`,
    `yaml-language-server`, `lua-language-server`, `vscode-langservers-extracted` を足す)。
 3. `pi/defaults.nix` の `contextWindow` 等の設定変更 (models.json / settings.json 再生成)。
+4. **サブエージェント** (`packages` への `npm:@tintinweb/pi-subagents`、`.pi/agent/agents`、`.pi/agent/subagents.json`)。
+   switch 後に初めて `pi` を起動するときに npm からインストールされる (ネットワークが要る)。
+   agents/*.md の変更は symlink 越しにそのまま反映 (コードと同様 switch 不要)。

@@ -10,6 +10,15 @@
  *   agent_settled  ... 自動継続しない状態に到達した最終合図 (通知統合用)
  *                      event.aborted = true なら Esc 中断 → 通知しない
  *
+ * サブエージェントは通知しない:
+ *   pi-subagents / @tintinweb/pi-subagents は**子セッションでも拡張を bind** する
+ *   (frontmatter の extensions:/exclude_extensions: で選べるほど明示的に)。だからこの拡張も
+ *   子セッションで動く。その pane は親と同じなので、子が 1 ターン終えるたびに ✔ が立ち、
+ *   notify.sh が KIND="pi" で呼ばれてスマホ (Discord) に飛ぶ — fan-out 10 なら 10 通。
+ *   子セッションの ctx.hasUI は false (SDK 生成は UI 無し = print、`pi -p`/`--mode json` も false)
+ *   なので、対話ホスト (TUI / RPC) だけ通す。親 (対話) だけ通知 = 「pi が 1 ターン終えた」元の意味どおり。
+ *   2 段目として agents/*.md 側にも exclude_extensions: tmux-status を置いている。
+ *
  * 通知先 (配送先は ~/.config/tmux/notify.sh 側で決める):
  *   tmux 内      窓一覧の ✔ (@pi_done、次の run まで残る) + display-message -a (一瞬)
  *   デスクトップ notify-send (見ていない窓だけ)
@@ -24,7 +33,7 @@
 
 import { spawnSync } from "node:child_process";
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const NOTIFY_SCRIPT = `${process.env.HOME ?? ""}/.config/tmux/notify.sh`;
 
@@ -43,6 +52,9 @@ function tmux(args: string[]): string | undefined {
 
 const paneId = (): string => process.env.TMUX_PANE ?? "";
 
+/** 対話ホストのセッションか (TUI / RPC)。サブエージェントの子は UI 無し (print / json) なので false。 */
+const isParentSession = (ctx: ExtensionContext): boolean => ctx.hasUI;
+
 function setDone(flag: "✔" | ""): void {
 	if (!enabled()) return;
 	if (flag === "") tmux(["set-option", "-w", "-t", paneId(), "-u", "@pi_done"]);
@@ -59,9 +71,14 @@ function labelFields(): string[] | undefined {
 
 export default function tmuxStatusExtension(pi: ExtensionAPI) {
 	// 次の run が始まったら「要確認」を消す
-	pi.on("agent_start", async () => setDone(""));
+	pi.on("agent_start", async (_event, ctx) => {
+		if (!isParentSession(ctx)) return;
+		setDone("");
+	});
 
-	pi.on("agent_settled", async (event) => {
+	pi.on("agent_settled", async (event, ctx) => {
+		// サブエージェントの完了は通知しない (✔ も親の窓では立てない)
+		if (!isParentSession(ctx)) return;
 		if (event.aborted) {
 			setDone("");
 			return;
@@ -80,6 +97,13 @@ export default function tmuxStatusExtension(pi: ExtensionAPI) {
 	});
 
 	// 窓はセッションより長生きする: 取り残したフラグを消す
-	pi.on("session_start", async () => setDone(""));
-	pi.on("session_shutdown", async () => setDone(""));
+	// (親だけ: 子セッションの開始/終了で親の窓の ✔ を消さない)
+	pi.on("session_start", async (_event, ctx) => {
+		if (!isParentSession(ctx)) return;
+		setDone("");
+	});
+	pi.on("session_shutdown", async (_event, ctx) => {
+		if (!isParentSession(ctx)) return;
+		setDone("");
+	});
 }
