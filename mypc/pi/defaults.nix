@@ -19,15 +19,15 @@ let
   models = [
     {
       id = "qwen4:35b-a3b";
-      contextWindow = 131072;
+      contextWindow = 262144;
     }
     {
       id = "swift1.5-flash-next:125b-a6b";
-      contextWindow = 131072;
+      contextWindow = 262144;
     }
     {
       id = "qwen3.8-flash-next:125b-a6b";
-      contextWindow = 131072;
+      contextWindow = 262144;
     }
     {
       id = "ornith1.5:35b-a3b";

@@ -10,7 +10,7 @@ let
   domain = "llama.home.arpa";
   port = 8081;
   strata-key = "passwordpassword";
-  strata-image = "ghcr.io/niko1221/strata:0.2.27-cuda13";
+  strata-image = "ghcr.io/niko1221/strata:0.2.28-cuda13";
 in
 {
   hardware.nvidia-container-toolkit = {
@@ -170,12 +170,17 @@ in
               -e FAMILY=qwen4-35b-a3b
               -e MODEL=UD-Q4_K_XL
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               # エンジン起動ごとのGEMMウォームアップ（実測10秒〜5分）を
               # スキップする。初回プロンプトが1〜2.5秒のライブラリ読み込みを
               # 払うだけで、ロード〜初トークンが大幅に短縮される。
               -e STRATA_PREFILL_WARM=0
+              # 40GB expert arena への MADV_HUGEPAGE 要求を毎回スキップする。
+              # defrag=madvise 下では断片化時にフォルトごとに direct compaction が走
+              # り、ロードが数分ストールする既知問題 (strata #2126/#771)。エンジン側の
+              # フリーブロックチェックは甘く、通過するとストールしたため無効化する。
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -198,9 +203,10 @@ in
               -e FAMILY=swift
               -e MODEL=IQ3_XXS
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
@@ -223,9 +229,10 @@ in
               -e FAMILY=qwen
               -e MODEL=IQ3_XXS
               -e KV=int8
-              -e CONTEXT=128k
+              -e CONTEXT=256k
               -e API_KEY=${strata-key}
               -e STRATA_PREFILL_WARM=0
+              -e STRATA_NO_ARENA_THP=1
               ${strata-image}
           '';
           proxy = "http://127.0.0.1:18080";
