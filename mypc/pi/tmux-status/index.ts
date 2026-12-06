@@ -10,9 +10,11 @@
  *   agent_settled  ... 自動継続しない状態に到達した最終合図 (通知統合用)
  *                      event.aborted = true なら Esc 中断 → 通知しない
  *
- * 通知先:
- *   tmux 内     窓一覧の ✔ (@pi_done、次の run まで残る) + display-message -a (一瞬)
- *   デスクトップ ~/.config/tmux/notify.sh (見ていない窓だけ notify-send)
+ * 通知先 (配送先は ~/.config/tmux/notify.sh 側で決める):
+ *   tmux 内      窓一覧の ✔ (@pi_done、次の run まで残る) + display-message -a (一瞬)
+ *   デスクトップ notify-send (見ていない窓だけ)
+ *   スマホ       Discord incoming webhook (pi 完了だけ、10 秒集約)
+ * 秘密の URL は notify.sh が実行時に /run/secrets/discord-webhook から読む (sops-nix)。
  *
  * 窓名は書き換えない (手動設定にすると pane タイトル = 実行中プログラムの追従が止まり、
  * ターミナルタスクの検知が壊れるため)。
@@ -47,12 +49,12 @@ function setDone(flag: "✔" | ""): void {
 	else tmux(["set-option", "-w", "-t", paneId(), "@pi_done", flag]);
 }
 
-/** notify.sh の引数 (SESSION_ID WINDOW_ID WINDOW_NAME WINDOW_ACTIVE)。tab 区切りで受け取る。 */
+/** notify.sh に渡す実値 (SESSION WINDOW NAME ACTIVE ATTACHED) を tab 区切りで 1 発取得する。 */
 function labelFields(): string[] | undefined {
-	const line = tmux(["display-message", "-p", "-t", paneId(), "#S\t#I\t#W\t#{window_active}"]);
+	const line = tmux(["display-message", "-p", "-t", paneId(), "#S\t#I\t#W\t#{window_active}\t#{session_attached}"]);
 	if (!line) return undefined;
 	const args = line.split("\t");
-	return args.length < 4 ? undefined : args;
+	return args.length < 5 ? undefined : args;
 }
 
 export default function tmuxStatusExtension(pi: ExtensionAPI) {
@@ -69,8 +71,12 @@ export default function tmuxStatusExtension(pi: ExtensionAPI) {
 		if (!fields) return;
 		// tmux 内: すべてのクライアントのステータス行に (数秒で消える)
 		tmux(["display-message", "-a", `Pi 完了: ${fields[2]} (${fields[0]}:${fields[1]})`]);
-		// デスクトップ: 見ていない窓だけ notify.sh 側が通知する
-		spawnSync(NOTIFY_SCRIPT, fields, { stdio: "ignore", timeout: 2000 });
+		// 配送は notify.sh 側 (SESSION WINDOW NAME ACTIVE KIND ATTACHED 順)。
+		// 第 5 引数 KIND="pi" でスマホ (Discord) 対象、"見ていない" ゲートは notify.sh が決める。
+		spawnSync(NOTIFY_SCRIPT, [fields[0], fields[1], fields[2], fields[3], "pi", fields[4]], {
+			stdio: "ignore",
+			timeout: 2000,
+		});
 	});
 
 	// 窓はセッションより長生きする: 取り残したフラグを消す
