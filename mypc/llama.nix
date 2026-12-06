@@ -10,7 +10,7 @@ let
   domain = "llama.home.arpa";
   port = 8081;
   strata-key = "passwordpassword";
-  strata-image = "ghcr.io/niko1221/strata:0.2.27-cuda13";
+  strata-image = "ghcr.io/niko1221/strata:0.2.28-cuda13";
 in
 {
   hardware.nvidia-container-toolkit = {
