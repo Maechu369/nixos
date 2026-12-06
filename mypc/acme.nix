@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 {
   services.step-ca = {
     enable = true;
@@ -50,5 +50,26 @@
   security.acme = {
     acceptTerms = true;
     defaults.email = "maechu369@home.arpa";
+    # 発火のばらつき(既定24h)を10分に縮める。
+    # 大きいばらつきは「スリープ/電源オフ中の次に更新される時刻」を最大24h先までずらす。
+    defaults.renewJitter = "10min";
   };
+
+  # acme-renew-* タイマーを「起動から10分以内」「スリープ復帰から1時間以内」に寄せる。
+  #   OnBootSec         : 起動(monotonic起点)から10分で確実発火。電源オフ後の起動を保証する。
+  #   OnUnitInactiveSec : monotonic ベースなのでスリープ中は凍結し、復帰後10分以内に発火する。
+  #   AccuracySec       : モジュールが 86400s/証明書数(既定 5枚で4h48m)で計算する値。
+  #                       大きいと Persistent=yes の巻戻し(起動直後の即発火)がこの幅に遅れるため縮める。
+  # OnBootSec/OnUnitInactiveSec はモジュールが設定していない key なので素の代入で追加できるが、
+  # AccuracySec はモジュール側定義と衝突するため mkForce が要る。
+  systemd.timers = lib.mapAttrs' (
+    cert: _:
+    lib.nameValuePair "acme-renew-${cert}" {
+      timerConfig = {
+        OnBootSec = "10min";
+        OnUnitInactiveSec = "10min";
+        AccuracySec = lib.mkForce "1min";
+      };
+    }
+  ) config.security.acme.certs;
 }
