@@ -56,6 +56,37 @@ in
   # pi の 1 ターン完了を tmux に知らせる (窓一覧の ✔ と notify.sh)。
   # 表示は component/home/tmux/tmux.conf の window-status-format 側。
   home.file.".pi/agent/extensions/tmux-status".source = ./tmux-status;
+
+  # サブエージェント (@tintinweb/pi-subagents: omp の task / yield / worktree 相当)。
+  # agents/ はグローバル定義 = ~/.pi/agent/agents/*.md (project の .pi/agents/ が同名に勝つ)。
+  # 子セッションでも拡張は bind されるので、agents/*.md 側に exclude_extensions: tmux-status を入れ、
+  # tmux-status 側は ctx.mode == "tui" (対話セッション) だけ通知する。= サブエージェント完了はスマホへ飛ばん。
+  home.file.".pi/agent/agents".source = ./agents;
+  # 拡張自身の設定 (pi の settings.json とは別ファイルなので read-only な generated file を壊さない)。
+  # /agents メニューからの保存は read-only だと失敗し "session only; failed to persist" になる —
+  # 恒久値はここで宣言する。
+  home.file.".pi/agent/subagents.json".source = json.generate "pi-subagents.json" {
+    # llama-swap は 1 GPU 交互ロード: 同時 4 まで (omp task.maxConcurrency 32 のローカル版)
+    maxConcurrent = 4;
+    maxConcurrentNested = 1;
+    # omp の task.maxRecursionDepth = 1 相当 (子の子を作らせない)
+    maxSubagentDepth = 1;
+    # omp の async.enabled 相当: 既定 background job。完了は親の次の境界に届く
+    backgroundByDefault = true;
+    # omp の task.isolation.enabled 相当 (worktree は tmpdir に作る — repo 内に増えない)
+    worktreeIsolation = true;
+    # ローカルモデル向け: ツール説明を約 75% 削減 (full は Claude Code 向けの長文)
+    toolDescriptionMode = "compact";
+    # 子コストを親の /cost に載せる (omp は Agent Hub / registry が集計)
+    reportUsage = true;
+    showCost = true;
+    # 定時起動は親の turn を勝手に走らせて通知を呼ぶので切る
+    schedulingEnabled = false;
+    # agents/*.md が壊れていたら起動で落とす (別名の agent が走る事故を防ぐ)
+    strictAgentFiles = true;
+    widgetMode = "background";
+    fleetView = true;
+  };
   home.file.".pi/agent/models.json".source = json.generate "pi-models.json" {
     providers.llama-swap = {
       baseUrl = "http://localhost:8081/v1";
@@ -78,7 +109,11 @@ in
     quietStartup = true;
     theme = "dark";
     # pi-web-access が web_search / fetch_content を登録する (初回起動時に npm からインストール)
-    packages = [ "npm:pi-web-access" ];
+    # @tintinweb/pi-subagents = サブエージェント拡張 (Agent / get_subagent_result / steer_subagent / SubagentWorkflow)
+    packages = [
+      "npm:pi-web-access"
+      "npm:@tintinweb/pi-subagents"
+    ];
   };
 
   # SearXNG を最優先かつ専用に使う。ssrf.allowRanges が無いと LAN アドレスは SSRF ガードで拒否される
