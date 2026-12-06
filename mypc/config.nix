@@ -29,6 +29,7 @@
     ./plasma.nix
     ./docker.nix
     ./llama.nix
+    ./pi/notify.nix
   ];
   networking.hostName = "mypc";
   environment.systemPackages = [

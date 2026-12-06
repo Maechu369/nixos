@@ -53,6 +53,9 @@ in
   # ~/.pi/agent/extensions/<dir>/index.ts 形式で自動発見される。
   home.file.".pi/agent/extensions/ast".source = ./ast;
   home.file.".pi/agent/extensions/lsp".source = ./lsp;
+  # pi の 1 ターン完了を tmux に知らせる (窓一覧の ✔ と notify.sh)。
+  # 表示は component/home/tmux/tmux.conf の window-status-format 側。
+  home.file.".pi/agent/extensions/tmux-status".source = ./tmux-status;
   home.file.".pi/agent/models.json".source = json.generate "pi-models.json" {
     providers.llama-swap = {
       baseUrl = "http://localhost:8081/v1";
