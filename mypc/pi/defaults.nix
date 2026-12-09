@@ -25,8 +25,18 @@ let
       id = "swift1.5-flash-next:125b-a6b";
       contextWindow = 262144;
     }
+    # 同一モデルの Basalt 版 (llama/basalt.nix)。llama-swap が両者を入れ替えるので
+    # /model から選べるようにして、クライアント側で併走させない
+    {
+      id = "swift1.5-flash-next:125b-a6b-basalt";
+      contextWindow = 262144;
+    }
     {
       id = "qwen3.8-flash-next:125b-a6b";
+      contextWindow = 262144;
+    }
+    {
+      id = "qwen3.8-flash-next:125b-a6b-basalt";
       contextWindow = 262144;
     }
     {
