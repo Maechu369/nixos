@@ -9,7 +9,7 @@
     "ram-reserve-mib": 3072,
     "vram-reserve-mib": 700,
     "conversation-cache-disk-mib": 8192,
-    "resident-budget-gib": 37,
+    "resident-budget-gib": 35,
     "expert-profile-save": "/data/.cache/basalt/swift.prof"
   },
   "models": [
