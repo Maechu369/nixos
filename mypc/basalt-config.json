@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "engine": {
+    "max-context": 262144,
+    "kv": "int8",
+    "spec": 8,
+    "prefill": "auto",
+    "prefill-cpu-share": 0.6,
+    "ram-reserve-mib": 3072,
+    "vram-reserve-mib": 700,
+    "conversation-cache-disk-mib": 8192,
+    "resident-budget-gib": 37,
+    "expert-profile-save": "/data/.cache/basalt/fn.prof"
+  },
+  "models": [
+    {
+      "alias": "qwen3.8-flash-next:125b-a6b-basalt",
+      "model": "/models/Qwen3.8-FN-UD-IQ3_XXS.basalt",
+      "gpu": "0",
+      "vision": "dynamic",
+      "idle-unload": 300
+    }
+  ],
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  }
+}

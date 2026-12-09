@@ -29,6 +29,7 @@
     ./plasma.nix
     ./docker.nix
     ./llama.nix
+    ./basalt.nix
     ./comfyui.nix
     ./pi/notify.nix
   ];
