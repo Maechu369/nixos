@@ -14,7 +14,7 @@
   },
   "models": [
     {
-      "alias": "qwen3.8-flash-next-swift:125b-a6b-basalt",
+      "alias": "swift1.5-flash-next:125b-a6b-basalt",
       "model": "/models/Swift-1.5-Qwen3.8-FN-IQ3_XXS.basalt",
       "gpu": "0",
       "vision": "dynamic",

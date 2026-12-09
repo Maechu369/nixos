@@ -216,7 +216,7 @@ in
     aliases = [ "qwen3.8-basalt" ];
   };
 
-  services.llama-swap.settings.models."qwen3.8-flash-next-swift:125b-a6b-basalt" = {
+  services.llama-swap.settings.models."swift1.5-flash-next:125b-a6b-basalt" = {
     # pack 化には元 GGUF が必要 (88GB、mmproj は上の Qwen3.8 pack と同じファイル):
     #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ3_XXS/*" \
     #     --local-dir /var/lib/llama/models
@@ -230,12 +230,12 @@ in
     # hc (hyper-connection) 行が IQ3_XXS / IQ4_NL で入っているので --compat-bf16 必須
     # (engine は hc を BF16 で読む)。
     cmd = basaltCmd "/basalt-data/config-swift";
-    proxyModelName = "qwen3.8-flash-next-swift:125b-a6b-basalt";
+    proxyModelName = "swift1.5-flash-next:125b-a6b-basalt";
     proxy = "http://127.0.0.1:${toString proxy-port}";
     cmdStop = "${docker} stop --timeout 120 basalt";
     unloadTimeout = 150;
     ttl = 180;
-    aliases = [ "qwen3.8-basalt-swift" ];
+    aliases = [ "swift1.5-basalt" ];
   };
 
   services.nginx.virtualHosts."127.0.0.1:${toString proxy-port}" = {
