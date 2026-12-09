@@ -7,7 +7,7 @@
     "prefill": "auto",
     "prefill-cpu-share": 0.6,
     "ram-reserve-mib": 3072,
-    "vram-reserve-mib": 700,
+    "vram-reserve-mib": 300,
     "conversation-cache-disk-mib": 8192,
     "expert-profile-save": "/data/.cache/basalt/fn.prof"
   },
@@ -17,7 +17,8 @@
       "model": "/models/Qwen3.8-FN-UD-IQ3_XXS.basalt",
       "gpu": "0",
       "vision": "dynamic",
-      "idle-unload": 300
+      "idle-unload": 300,
+      "max-running": 4
     }
   ],
   "server": {

@@ -29,7 +29,9 @@ let
     # /model から選べるようにして、クライアント側で併走させない
     {
       id = "swift1.5-flash-next:125b-a6b-basalt";
-      contextWindow = 262144;
+      # engine 側の max-context が 131072 (llama/basalt-config-swift.json)。
+      # 256k 並みの decode 速度 (163 tok/s) を取るために切ったので Strata 版と揃えない
+      contextWindow = 131072;
     }
     {
       id = "qwen3.8-flash-next:125b-a6b";

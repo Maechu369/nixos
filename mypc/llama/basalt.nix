@@ -40,6 +40,14 @@
 #     hit 87% / ~146 tok/s。profile 保存は効果があるので残す。
 #     配置の学習中 (起動直後の初回) は 10 tok/s 程度 — basalt 自身も「再起動直後
 #     の round はベンチから外せ」と書いている。
+#   * 実測スイープ (swift pack、排他、client 3 回目 / engine / expert cache hit):
+#       ctx 262144 + slots 既定(64) + reserve 700 : 147.5 / 141.8 / 88.2%
+#       ctx 262144 + max-running 4  + reserve 700 : 154.1 / 147.7 / 89.7%
+#       ctx 131072 + max-running 4  + reserve 300 : 163.0 / 156.1 / 91.2%  ← 採用
+#       ctx  65536 + max-running 4  + reserve 300 : 161.1 / 153.5 / 91.1%  (頭打ち)
+#     KV スロット (64 × 262144 = 7.04 GiB、うち 6.93 GiB が expert cache の枠) が
+#     効くので max-running と max-context を切る。同一モデルの Strata 版
+#     (GSQ-RCO IQ3_XXS) は 148.0 / 146.8 / hit 94.7% なので、この設定なら速い。
 #   * CPU に AVX-512 が無い (Ryzen 7 5700X) と起動毎に "the expert kernels run on
 #     AVX-2" 警告。CPU 側 expert 演算が頭打ちになる (リファレンスは AVX-VNNI 機)。
 #   * experts は page-lock される → swap/zram は当てにできない。ram-reserve-mib

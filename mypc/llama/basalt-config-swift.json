@@ -1,13 +1,13 @@
 {
   "version": 2,
   "engine": {
-    "max-context": 262144,
+    "max-context": 131072,
     "kv": "int8",
     "spec": 8,
     "prefill": "auto",
     "prefill-cpu-share": 0.6,
     "ram-reserve-mib": 3072,
-    "vram-reserve-mib": 700,
+    "vram-reserve-mib": 300,
     "conversation-cache-disk-mib": 8192,
     "expert-profile-save": "/data/.cache/basalt/swift.prof"
   },
@@ -17,7 +17,8 @@
       "model": "/models/Swift-1.5-Qwen3.8-FN-IQ3_XXS.basalt",
       "gpu": "0",
       "vision": "dynamic",
-      "idle-unload": 300
+      "idle-unload": 300,
+      "max-running": 4
     }
   ],
   "server": {
