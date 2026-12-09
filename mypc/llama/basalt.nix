@@ -1,5 +1,5 @@
 # Basalt (jesdga95/basalt v0.7.1) を llama-swap の一モデルとして追加する。
-# Strata 版 (llama/default.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
+# Strata 版 (llama/strata.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
 # イメージはリリース添付の prebuilt archive (basalt-v0.7.1-linux-x64.tar.gz) を
