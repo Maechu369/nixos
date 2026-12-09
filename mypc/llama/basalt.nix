@@ -53,7 +53,25 @@ let
   proxy-port = 18082;
   container-port = 18083;
   pack-file = "Qwen3.8-FN-UD-IQ3_XXS.basalt";
+  # tools/convert/convert.py --gguf <Swift GGUF> --sections-from <公式 pack> で self-convert したもの
+  pack-file-swift = "Swift-Qwen3.8-FN-GSQ-RCO-IQ3_XXS.basalt";
   models-dir = "/var/lib/llama/models"; # llama/default.nix の GGUF と同じ場所
+
+  # 両モデルが同一のコンテナ名 basalt / 同一 port を共有する (llama-swap が swap 時に止める)
+  basaltCmd = dataDir: ''
+    ${docker} run
+      --rm
+      --name basalt
+      --device=nvidia.com/gpu=all
+      -p 127.0.0.1:${toString container-port}:8080
+      --ulimit memlock=-1:-1
+      --shm-size 2g
+      --stop-timeout 120
+      -v ${dataDir}:/data
+      -v ${models-dir}:/models:ro
+      ${basalt-image-name}
+      --api-key ${basalt-key}
+  '';
 
   # リリースの prebuilt archive を展開するだけ (nvcc ビルド無し)
   # basalt の needs: libcudart.so.13 libcublas.so.13 libcublasLt.so.13
@@ -172,34 +190,22 @@ in
       RemainAfterExit = true;
     };
     script = ''
-      mkdir -p /basalt-data/config
+      mkdir -p /basalt-data/config /basalt-data/config-swift
       # HOME=/data: engine log と conversation disk tier がここに書かれる
-      chmod 0777 /basalt-data/config
+      chmod 0777 /basalt-data/config /basalt-data/config-swift
       install -m 0644 ${./basalt-config.json} /basalt-data/config/basalt_config.json
+      install -m 0644 ${./basalt-config-swift.json} /basalt-data/config-swift/basalt_config.json
       # models は llama/default.nix と同じ /var/lib/llama/models (読み取りでマウント)
-      if ! ls ${models-dir}/${pack-file} >/dev/null 2>&1; then
-        echo "pack not found: ${models-dir}/${pack-file}"
-      fi
+      for f in ${pack-file} ${pack-file-swift}; do
+        ls ${models-dir}/"$f" >/dev/null 2>&1 || echo "pack not found: ${models-dir}/$f"
+      done
     '';
   };
 
   # ── llama-swap の一モデルとして (Strata 版と同型) ───────────────────
   services.llama-swap.settings.models."qwen3.8-flash-next:125b-a6b-basalt" = {
     # hf download jesdga/Qwen3.8-Flash-Next-Basalt Qwen3.8-FN-UD-IQ3_XXS.basalt --local-dir /var/lib/llama/models --dry-run
-    cmd = ''
-      ${docker} run
-        --rm
-        --name basalt
-        --device=nvidia.com/gpu=all
-        -p 127.0.0.1:${toString container-port}:8080
-        --ulimit memlock=-1:-1
-        --shm-size 2g
-        --stop-timeout 120
-        -v /basalt-data/config:/data
-        -v ${models-dir}:/models:ro
-        ${basalt-image-name}
-        --api-key ${basalt-key}
-    '';
+    cmd = basaltCmd "/basalt-data/config";
     # Basalt のルーターは model 名が alias と一致しないと 404 を返す
     proxyModelName = "qwen3.8-flash-next:125b-a6b-basalt";
     proxy = "http://127.0.0.1:${toString proxy-port}";
@@ -208,6 +214,23 @@ in
     # 無活動時 RAM 40GB / VRAM 12GB を速めに返す (globalTTL 300 より短く)
     ttl = 180;
     aliases = [ "qwen3.8-basalt" ];
+  };
+
+  services.llama-swap.settings.models."qwen3.8-flash-next-swift:125b-a6b-basalt" = {
+    # GGUF をそのままは読めない。tools/convert/convert.py で pack 化して使う:
+    #   python3 tools/convert/convert.py \
+    #     --gguf Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
+    #     --sections-from Qwen3.8-FN-UD-IQ3_XXS.basalt \
+    #     --out /var/lib/llama/models/Swift-Qwen3.8-FN-GSQ-RCO-IQ3_XXS.basalt
+    # --sections-from が drafter (mtp/*) と vision projector と chat template を供給する。
+    # GGUF 側に MTP テンサが無いので drafter はこれしか方法が無い。
+    cmd = basaltCmd "/basalt-data/config-swift";
+    proxyModelName = "qwen3.8-flash-next-swift:125b-a6b-basalt";
+    proxy = "http://127.0.0.1:${toString proxy-port}";
+    cmdStop = "${docker} stop --timeout 120 basalt";
+    unloadTimeout = 150;
+    ttl = 180;
+    aliases = [ "qwen3.8-basalt-swift" ];
   };
 
   services.nginx.virtualHosts."127.0.0.1:${toString proxy-port}" = {
