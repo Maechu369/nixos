@@ -28,8 +28,7 @@
     ./containers
     ./plasma.nix
     ./docker.nix
-    ./llama.nix
-    ./comfyui.nix
+    ./llama
     ./pi/notify.nix
   ];
   networking.hostName = "mypc";

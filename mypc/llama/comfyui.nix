@@ -7,7 +7,7 @@
 #   - ComfyUI は `comfyui_auto` という予約 ID になり、http://:8081/comfyui/ で
 #     起動する。frontend の websocket は busy 判定・TTL に効かない（llama-swap 仕様）。
 #   - services.llama-swap.settings は freeform submodule なので、ここで models と
-#     globalTTL を注入できる。llama.nix は変更しない。
+#     globalTTL を注入できる。llama/default.nix は変更しない。
 {
   pkgs,
   lib,

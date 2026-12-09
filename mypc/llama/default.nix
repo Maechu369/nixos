@@ -6,13 +6,16 @@
 }:
 let
   llama-server = lib.getExe' pkgs.llama-cpp-cuda "llama-server";
-  docker = lib.getExe' pkgs.docker "docker";
   domain = "llama.home.arpa";
   port = 8081;
-  strata-key = "passwordpassword";
-  strata-image = "ghcr.io/niko1221/strata:0.2.28-cuda13";
 in
 {
+  imports = [
+    ./basalt.nix
+    ./comfyui.nix
+    ./strata.nix
+  ];
+
   hardware.nvidia-container-toolkit = {
     enable = true;
   };
@@ -155,96 +158,6 @@ in
           '';
           aliases = [ "gemma4:12b" ];
         };
-        "qwen4:35b-a3b" = {
-          cmd = ''
-            ${docker} run
-              --rm
-              --name strata
-              --device=nvidia.com/gpu=all
-              -p 127.0.0.1:18081:8080
-              --ulimit memlock=-1:-1
-              --shm-size 2g
-              --stop-timeout 120
-              -v /strata-data:/data
-              -e PRESET=qwen4-35b-a3b
-              -e FAMILY=qwen4-35b-a3b
-              -e MODEL=UD-Q4_K_XL
-              -e KV=int8
-              -e CONTEXT=256k
-              -e API_KEY=${strata-key}
-              # エンジン起動ごとのGEMMウォームアップ（実測10秒〜5分）を
-              # スキップする。初回プロンプトが1〜2.5秒のライブラリ読み込みを
-              # 払うだけで、ロード〜初トークンが大幅に短縮される。
-              -e STRATA_PREFILL_WARM=0
-              # 40GB expert arena への MADV_HUGEPAGE 要求を毎回スキップする。
-              # defrag=madvise 下では断片化時にフォルトごとに direct compaction が走
-              # り、ロードが数分ストールする既知問題 (strata #2126/#771)。エンジン側の
-              # フリーブロックチェックは甘く、通過するとストールしたため無効化する。
-              -e STRATA_NO_ARENA_THP=1
-              ${strata-image}
-          '';
-          proxy = "http://127.0.0.1:18080";
-          cmdStop = "${docker} stop --timeout 120 strata";
-          unloadTimeout = 150;
-          aliases = [ "qwen4:35b-a3b" ];
-        };
-        "swift1.5-flash-next:125b-a6b" = {
-          cmd = ''
-            ${docker} run
-              --rm
-              --name strata
-              --device=nvidia.com/gpu=all
-              -p 127.0.0.1:18081:8080
-              --ulimit memlock=-1:-1
-              --shm-size 2g
-              --stop-timeout 120
-              -v /strata-data:/data
-              -e PRESET=swift1.5
-              -e FAMILY=swift
-              -e MODEL=IQ3_XXS
-              -e KV=int8
-              -e CONTEXT=256k
-              -e API_KEY=${strata-key}
-              -e STRATA_PREFILL_WARM=0
-              -e STRATA_NO_ARENA_THP=1
-              ${strata-image}
-          '';
-          proxy = "http://127.0.0.1:18080";
-          cmdStop = "${docker} stop --timeout 120 strata";
-          unloadTimeout = 150;
-          aliases = [ "swift1.5" ];
-        };
-        "qwen3.8-flash-next:125b-a6b" = {
-          cmd = ''
-            ${docker} run
-              --rm
-              --name strata
-              --device=nvidia.com/gpu=all
-              -p 127.0.0.1:18081:8080
-              --ulimit memlock=-1:-1
-              --shm-size 2g
-              --stop-timeout 120
-              -v /strata-data:/data
-              -e PRESET=qwen3.8fn
-              -e FAMILY=qwen
-              -e MODEL=IQ3_XXS
-              -e KV=int8
-              -e CONTEXT=256k
-              -e API_KEY=${strata-key}
-              -e STRATA_PREFILL_WARM=0
-              -e STRATA_NO_ARENA_THP=1
-              ${strata-image}
-          '';
-          proxy = "http://127.0.0.1:18080";
-          # llama-swap runs this (docker stop) to gracefully unload and
-          # free the GPU, instead of letting docker run swallow SIGTERM.
-          # unloadTimeout must exceed the docker stop timeout: llama-swap
-          # force-kills the docker run client once it expires, which can
-          # leave the strata container running and holding its VRAM.
-          cmdStop = "${docker} stop --timeout 120 strata";
-          unloadTimeout = 150;
-          aliases = [ "qwen3.8" ];
-        };
       };
     };
   };
@@ -278,27 +191,6 @@ in
       {
         addr = "0.0.0.0";
         port = 80;
-      }
-    ];
-  };
-  services.nginx.virtualHosts."127.0.0.1:18080" = {
-    # strataは、llama-swapからの全ての通信を許可する。通信制御はllama-swap側の責任とする
-    locations."/" = {
-      proxyPass = "http://127.0.0.1:18081";
-      proxyWebsockets = true;
-      extraConfig = ''
-        proxy_set_header Authorization "Bearer ${strata-key}";
-        proxy_buffering off;
-        proxy_read_timeout 3600s;
-        proxy_send_timeout 3600s;
-        allow 127.0.0.1/32;
-        deny all;
-      '';
-    };
-    listen = [
-      {
-        addr = "127.0.0.1";
-        port = 18080;
       }
     ];
   };

@@ -15,7 +15,7 @@ let
     typescript-language-server
   ];
 
-  # contextWindow は llama.nix の -c / CONTEXT 設定に合わせる
+  # contextWindow は llama/default.nix の -c / CONTEXT 設定に合わせる
   models = [
     {
       id = "qwen4:35b-a3b";
