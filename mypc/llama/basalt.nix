@@ -31,9 +31,13 @@
 #   * swap 時に llama-swap は evict 対象を stop してから target を起動する
 #     (doSwap)。basalt の SIGTERM 停止は実測 <1s なので unloadTimeout 150 で余裕。
 #   * Flash-Next は experts を VRAM cache / page-lock RAM / SSD の3層に置く。
-#     この筐体の page-lock 上限は ~37GiB ("resident-budget-gib 46.0 too high:
-#     44.3 GiB free … max 37.1")。auto 配置 + 保存なしだと hit 68% で decode 80
-#     tok/s。resident-budget-gib 37 + expert-profile-save で hit 87% / ~146 tok/s。
+#     resident-budget-gib を数値で固定すると、その値が起動時の max を超えた時点で
+#     engine が fatal 落ちする (error: --resident-budget-gib 35.0 too high: … max 34.4)。
+#     llama-swap 側は "upstream process exited unexpectedly" として 503 を返すだけなので
+#     原因が分かりにくい。max は直前に読んだ file cache 等で動く (この筐体で
+#     idle 時 37.1 / swap 直後 34.4) → config では **auto に任せる**。
+#     参考: auto 配置だと hit 68% / decode 80 tok/s、固定 37 + expert-profile-save で
+#     hit 87% / ~146 tok/s。profile 保存は効果があるので残す。
 #     配置の学習中 (起動直後の初回) は 10 tok/s 程度 — basalt 自身も「再起動直後
 #     の round はベンチから外せ」と書いている。
 #   * CPU に AVX-512 が無い (Ryzen 7 5700X) と起動毎に "the expert kernels run on
