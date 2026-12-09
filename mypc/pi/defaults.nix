@@ -57,6 +57,11 @@ in
   # 表示は component/home/tmux/tmux.conf の window-status-format 側。
   home.file.".pi/agent/extensions/tmux-status".source = ./tmux-status;
 
+  # compaction を omp 流に差し替える拡張 (llama-swap の maxTokens 8192 でも壊れない)。
+  # 実装は pi/compactx/ を参照。設定は別ファイル (read-only な generated file を壊さない)。
+  home.file.".pi/agent/extensions/compactx".source = ./compactx;
+  home.file.".pi/agent/extensions/compactx.json".source = ./compactx/config.json;
+
   # サブエージェント (@tintinweb/pi-subagents: omp の task / yield / worktree 相当)。
   # agents/ はグローバル定義 = ~/.pi/agent/agents/*.md (project の .pi/agents/ が同名に勝つ)。
   # 子セッションでも拡張は bind されるので、agents/*.md 側に exclude_extensions: tmux-status を入れ、

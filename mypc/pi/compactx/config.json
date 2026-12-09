@@ -1,0 +1,10 @@
+{
+  "reasoning": "off",
+  "summaryMaxTokens": 7000,
+  "inputRatio": 0.8,
+  "prune": true,
+  "pruneProtectTokens": 40000,
+  "pruneMinSavings": 20000,
+  "pruneMinContextRatio": 0.6,
+  "minReductionRatio": 0.05
+}
