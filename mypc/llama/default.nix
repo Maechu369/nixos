@@ -13,6 +13,11 @@ let
   strata-image = "ghcr.io/niko1221/strata:0.2.28-cuda13";
 in
 {
+  imports = [
+    ./basalt.nix
+    ./comfyui.nix
+  ];
+
   hardware.nvidia-container-toolkit = {
     enable = true;
   };

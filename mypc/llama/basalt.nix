@@ -1,5 +1,5 @@
 # Basalt (jesdga95/basalt v0.7.1) を llama-swap の一モデルとして追加する。
-# Strata 版 (llama.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
+# Strata 版 (llama/default.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
 # イメージはリリース添付の prebuilt archive (basalt-v0.7.1-linux-x64.tar.gz) を
@@ -9,7 +9,7 @@
 #
 # ── 初回 ──────────────────────────────────────────────────────────
 #   sudo systemctl start basalt-image   # 数十秒: streamLayeredImage → docker load
-#   pack (87.6GB) は hf を手で流す (llama.nix と同じ models ディレクトリ):
+#   pack (87.6GB) は hf を手で流す (llama/default.nix と同じ models ディレクトリ):
 #     hf download jesdga/Qwen3.8-Flash-Next-Basalt Qwen3.8-FN-UD-IQ3_XXS.basalt \
 #       --local-dir /var/lib/llama/models
 #
@@ -42,7 +42,7 @@
 #     を明示。コンテナの memlock 無制限が必須 (--ulimit memlock=-1:-1)。
 #   * Basalt load 中に Strata が 45GB 確保したままだと RAM 不足。llama-swap は
 #     リクエスト時に他モデルを unload するので通常は問題なし。
-#   * suspend 前: 既存の llama-swap-pre-sleep (llama.nix) が /api/models/unload を
+#   * suspend 前: 既存の llama-swap-pre-sleep (llama/default.nix) が /api/models/unload を
 #     呼ぶ → この basalt コンテナも docker stop で止まる (追加作業なし)。
 { pkgs, lib, ... }:
 let
@@ -53,7 +53,7 @@ let
   proxy-port = 18082;
   container-port = 18083;
   pack-file = "Qwen3.8-FN-UD-IQ3_XXS.basalt";
-  models-dir = "/var/lib/llama/models"; # llama.nix の GGUF と同じ場所
+  models-dir = "/var/lib/llama/models"; # llama/default.nix の GGUF と同じ場所
 
   # リリースの prebuilt archive を展開するだけ (nvcc ビルド無し)
   # basalt の needs: libcudart.so.13 libcublas.so.13 libcublasLt.so.13
@@ -176,7 +176,7 @@ in
       # HOME=/data: engine log と conversation disk tier がここに書かれる
       chmod 0777 /basalt-data/config
       install -m 0644 ${./basalt-config.json} /basalt-data/config/basalt_config.json
-      # models は llama.nix と同じ /var/lib/llama/models (読み取りでマウント)
+      # models は llama/default.nix と同じ /var/lib/llama/models (読み取りでマウント)
       if ! ls ${models-dir}/${pack-file} >/dev/null 2>&1; then
         echo "pack not found: ${models-dir}/${pack-file}"
       fi
