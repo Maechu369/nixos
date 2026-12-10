@@ -122,6 +122,10 @@ for _ in $(seq 1 90); do
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18084/health)" = "200" ] && break
   sleep 4
 done
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18084/health)" != "200" ]; then
+  echo "health 不通 = engine が起動していない。ログ末尾:"; docker logs basalt-tune 2>&1 | tail -8
+  kill "$SAMPLER" 2>/dev/null; docker stop -t 30 basalt-tune >/dev/null 2>&1; exit 1
+fi
 docker logs basalt-tune 2>&1 | grep -iE "slots:|expert cache|experts on SSD|ram floor|free vram|complement|ram copy|error" | tail -6
 
 for i in 1 2 3; do
