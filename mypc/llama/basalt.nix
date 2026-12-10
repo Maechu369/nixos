@@ -1,8 +1,8 @@
-# Basalt (jesdga95/basalt v0.7.1) を llama-swap の一モデルとして追加する。
+# Basalt (jesdga95/basalt v0.7.2) を llama-swap の一モデルとして追加する。
 # Strata 版 (llama/strata.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
-# イメージはリリース添付の prebuilt archive (basalt-v0.7.1-linux-x64.tar.gz) を
+# イメージはリリース添付の prebuilt archive (basalt-v0.7.2-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
 # libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
@@ -15,9 +15,9 @@
 #
 # GSQ-RCO IQ3_XXS (Strata で使っている重文) を流用する変換はソースツリーが要る
 # (archive の tools/ に convert.py は同梱されない):
-#   git clone --depth 1 -b v0.7.1 https://github.com/jesdga95/basalt /srv/basalt-src
+#   git clone --depth 1 -b v0.7.2 https://github.com/jesdga95/basalt /srv/basalt-src
 #   docker run --rm -v /var/lib/llama/models:/models -v /srv/basalt-src/tools:/tools \
-#     basalt:0.7.1 python /tools/convert/convert.py \
+#     basalt:0.7.2 python /tools/convert/convert.py \
 #       --gguf /models/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
 #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
 #       --out /models/FN-GSQ-IQ3_XXS.basalt
@@ -60,7 +60,7 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   basalt-key = "passwordpassword";
-  basalt-version = "0.7.1";
+  basalt-version = "0.7.2";
   basalt-image-name = "basalt:${basalt-version}";
   proxy-port = 18082;
   container-port = 18083;
@@ -90,7 +90,7 @@ let
   #                  libstdc++.so.6 (>= GLIBCXX_3.4.32) libm libgcc_s libc
   basalt-tar = pkgs.fetchurl {
     url = "https://github.com/jesdga95/basalt/releases/download/v${basalt-version}/basalt-v${basalt-version}-linux-x64.tar.gz";
-    sha256 = "sha256-/nBdsjLMXHnKiSZU2IOiNQrNXZ1FHWMmGG6ej1fbszI=";
+    sha256 = "sha256-L+oK/d/JX2hgYokFyAAda7HmXkUU/26SPIzCQTRqoE0=";
   };
   basalt-tree =
     pkgs.runCommand "basalt-tree"
