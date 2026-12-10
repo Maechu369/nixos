@@ -21,11 +21,13 @@ let
       id = "qwen4:35b-a3b";
       contextWindow = 262144;
     }
+    # swift の Strata 版 (llama/strata.nix)。262k 全量を使いたい時の逃げ道。
+    # 既定は Basalt 版 (下の -basalt) — 切替 29 s vs 47 s, decode 163 vs 148 tok/s。
     {
       id = "swift1.5-flash-next:125b-a6b";
       contextWindow = 262144;
     }
-    # 同一モデルの Basalt 版 (llama/basalt.nix)。llama-swap が両者を入れ替えるので
+    # 同一モデルの Basalt 版 (llama/basalt.nix) = 既定。llama-swap が両者を入れ替えるので
     # /model から選べるようにして、クライアント側で併走させない
     {
       id = "swift1.5-flash-next:125b-a6b-basalt";
@@ -121,7 +123,8 @@ in
 
   home.file.".pi/agent/settings.json".source = json.generate "pi-settings.json" {
     defaultProvider = "llama-swap";
-    defaultModel = "swift1.5-flash-next:125b-a6b";
+    # Basalt 版が既定 (llama-swap が両者を入れ替える)。256k 全量が必要なら /model で Strata 版へ。
+    defaultModel = "swift1.5-flash-next:125b-a6b-basalt";
     defaultThinkingLevel = "off";
     quietStartup = true;
     theme = "dark";
