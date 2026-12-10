@@ -5,6 +5,9 @@
 #   例) ./basalt-tune.sh 4 300 131072          # 300 token 通常測定
 #       ./basalt-tune.sh baseline 300 131072 3000  # 3000 token 長時間 decode
 #
+#   追加: RAM_RESERVE_MIB=512 ./basalt-tune.sh ...  # engine の ram-reserve を変える
+#         (ram-reserve は floor と safety headroom 両方を減らすので SSD expert に効く)
+#
 # llama-swap は pi/omp の実行に使うので止めない。代わりに unload API (llama/default.nix の
 # llama-swap-pre-sleep と同じ) で全モデルを落としてから、llama-swap 管理外の計測用コンテナを
 # 18084 (nginx リレー 18082 の上流 18083 を使わない) に立てる。API key なしで叩けるように
@@ -29,6 +32,7 @@ VRES="${2:-700}"
 CTX="${3:-262144}"
 N="${4:-300}"
 IMG="${BASALT_IMAGE:-basalt:0.7.2}"
+RAMRES="${RAM_RESERVE_MIB:-}"
 WORK=$(mktemp -d /tmp/basalt-tune.XXXXXX)
 SRC_CFG="$(dirname "$0")/basalt-config-swift.json"
 SRC_PROF=/basalt-data/config-swift/.cache/basalt/swift.prof
@@ -38,18 +42,20 @@ GPULOG="$WORK/gpu.csv"
 chmod 777 "$WORK"   # engine (root) が /data に書く
 cp "$SRC_PROF" "$WORK/swift.prof" 2>/dev/null || echo "expert-profile が無い (配置学習から始める)"
 
-python3 - "$SRC_CFG" "$MR" "$VRES" "$CTX" "$WORK" <<'PY'
+python3 - "$SRC_CFG" "$MR" "$VRES" "$CTX" "$WORK" "$RAMRES" <<'PY'
 import json, os, sys
-src, mr, vr, ctx, work = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5]
+src, mr, vr, ctx, work, ramres = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), sys.argv[5], sys.argv[6]
 cfg = json.load(open(src))
 cfg['engine']['vram-reserve-mib'] = vr
 cfg['engine']['max-context'] = ctx
 cfg['engine']['checkpoint-pool-mib'] = 4096
 cfg['engine']['expert-profile-save'] = '/data/swift.prof'
+if ramres:
+    cfg['engine']['ram-reserve-mib'] = int(ramres)
 if mr != 'baseline':
     cfg['models'][0]['max-running'] = int(mr)
 json.dump(cfg, open(os.path.join(work, 'basalt_config.json'), 'w'), indent=2)
-print(f"config: max-running={mr} vram-reserve={vr} max-context={ctx}")
+print(f"config: max-running={mr} vram-reserve={vr} max-context={ctx} ram-reserve={ramres or 'config'}")
 PY
 
 # 排他: 稼働中のコンテナを止めて llama-swap に全モデル unload させる
@@ -87,7 +93,7 @@ for _ in $(seq 1 90); do
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18084/health)" = "200" ] && break
   sleep 4
 done
-docker logs basalt-tune 2>&1 | grep -E "slots:|expert cache|hc8|error" | tail -4
+docker logs basalt-tune 2>&1 | grep -iE "slots:|expert cache|experts on SSD|ram floor|free vram|complement|ram copy|error" | tail -6
 
 for i in 1 2 3; do
   C=$(docker ps --format '{{.Names}}' | tr '\n' ',')
