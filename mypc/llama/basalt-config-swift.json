@@ -9,12 +9,12 @@
     "ram-reserve-mib": 3072,
     "vram-reserve-mib": 300,
     "conversation-cache-disk-mib": 8192,
-    "expert-profile-save": "/data/.cache/basalt/swift-iq2xs.prof"
+    "expert-profile-save": "/data/.cache/basalt/swift.prof"
   },
   "models": [
     {
       "alias": "swift1.5-flash-next:125b-a6b-basalt",
-      "model": "/models/Swift-1.5-Qwen3.8-FN-IQ2_XS.basalt",
+      "model": "/models/Swift-1.5-Qwen3.8-FN-IQ3_XXS.basalt",
       "gpu": "0",
       "vision": "dynamic",
       "idle-unload": 300,
