@@ -54,7 +54,7 @@ echo "containers: $(docker ps --format '{{.Names}}' | tr '\n' ' ')"
 docker run -d --rm --name basalt-tune --device=nvidia.com/gpu=all \
   -p 127.0.0.1:18084:8080 --ulimit memlock=-1:-1 --shm-size 2g --stop-timeout 120 \
   -v "$WORK":/data -v /var/lib/llama/models:/models:ro \
-  basalt:0.7.1 >/dev/null
+  basalt:0.7.2 >/dev/null
 
 for _ in $(seq 1 30); do
   [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18084/health)" = "200" ] && break
