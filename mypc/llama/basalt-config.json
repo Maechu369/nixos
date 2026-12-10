@@ -18,7 +18,7 @@
       "gpu": "0",
       "vision": "dynamic",
       "idle-unload": 300,
-      "max-running": 4
+      "max-running": 1
     }
   ],
   "server": {
