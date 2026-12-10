@@ -7,6 +7,8 @@
 #
 #   追加: RAM_RESERVE_MIB=512 ./basalt-tune.sh ...  # engine の ram-reserve を変える
 #         (ram-reserve は floor と safety headroom 両方を減らすので SSD expert に効く)
+#       PACK=official ./basalt-tune.sh ...             # 公式 pack (Qwen3.8-FN-UD) を測る
+#         既定は PACK=swift。alias / expert-profile は選んだ config から自動的に辿る。
 #
 # llama-swap は pi/omp の実行に使うので止めない。代わりに unload API (llama/default.nix の
 # llama-swap-pre-sleep と同じ) で全モデルを落としてから、llama-swap 管理外の計測用コンテナを
@@ -33,14 +35,23 @@ CTX="${3:-262144}"
 N="${4:-300}"
 IMG="${BASALT_IMAGE:-basalt:0.7.2}"
 RAMRES="${RAM_RESERVE_MIB:-}"
+PACK="${PACK:-swift}"
+if [ "$PACK" = official ]; then
+  SRC_CFG="$(dirname "$0")/basalt-config.json"
+  SRC_PROF=/basalt-data/config/.cache/basalt/fn.prof
+else
+  SRC_CFG="$(dirname "$0")/basalt-config-swift.json"
+  SRC_PROF=/basalt-data/config-swift/.cache/basalt/swift.prof
+fi
+PROF=$(basename "$SRC_PROF")
+export PROF
+MODEL=$(python3 -c "import json,sys;print(json.load(open('$SRC_CFG'))['models'][0]['alias'])")
 WORK=$(mktemp -d /tmp/basalt-tune.XXXXXX)
-SRC_CFG="$(dirname "$0")/basalt-config-swift.json"
-SRC_PROF=/basalt-data/config-swift/.cache/basalt/swift.prof
-MODEL=swift1.5-flash-next:125b-a6b-basalt
 GPULOG="$WORK/gpu.csv"
 
 chmod 777 "$WORK"   # engine (root) が /data に書く
-cp "$SRC_PROF" "$WORK/swift.prof" 2>/dev/null || echo "expert-profile が無い (配置学習から始める)"
+echo "pack=$PACK alias=$MODEL profile=$PROF"
+cp "$SRC_PROF" "$WORK/$PROF" 2>/dev/null || echo "expert-profile が無い (配置学習から始める)"
 
 python3 - "$SRC_CFG" "$MR" "$VRES" "$CTX" "$WORK" "$RAMRES" <<'PY'
 import json, os, sys
@@ -49,7 +60,7 @@ cfg = json.load(open(src))
 cfg['engine']['vram-reserve-mib'] = vr
 cfg['engine']['max-context'] = ctx
 cfg['engine']['checkpoint-pool-mib'] = 4096
-cfg['engine']['expert-profile-save'] = '/data/swift.prof'
+cfg['engine']['expert-profile-save'] = '/data/' + os.environ['PROF']
 if ramres:
     cfg['engine']['ram-reserve-mib'] = int(ramres)
 if mr != 'baseline':
