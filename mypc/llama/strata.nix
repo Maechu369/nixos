@@ -2,7 +2,7 @@
 # llama/default.nix の llama-swap に対して、モデルエントリと nginx の
 # 127.0.0.1:18080 リレー (Authorization 注入) だけを足す。basalt.nix と同型。
 #
-#   * 3モデルは同一のコンテナ名 `strata` と同一 proxy (18080) を共有する。
+#   * 2モデルは同一のコンテナ名 `strata` と同一 proxy (18080) を共有する。
 #     llama-swap は swap 時に先方を `docker stop` するので同時に起動はしない
 #     (16GB VRAM / 62GB RAM では併存不可)。
 #   * models は llama/default.nix と同じ /var/lib/llama/models には置かない
@@ -81,29 +81,6 @@ in
           ${strata-image}
       '';
       aliases = [ "swift1.5" ];
-    };
-    "qwen3.8-flash-next:125b-a6b" = strataCommon // {
-      cmd = ''
-        ${docker} run
-          --rm
-          --name strata
-          --device=nvidia.com/gpu=all
-          -p 127.0.0.1:${toString container-port}:8080
-          --ulimit memlock=-1:-1
-          --shm-size 2g
-          --stop-timeout 120
-          -v /strata-data:/data
-          -e PRESET=qwen3.8fn
-          -e FAMILY=qwen
-          -e MODEL=IQ3_XXS
-          -e KV=int8
-          -e CONTEXT=256k
-          -e API_KEY=${strata-key}
-          -e STRATA_PREFILL_WARM=0
-          -e STRATA_NO_ARENA_THP=1
-          ${strata-image}
-      '';
-      aliases = [ "qwen3.8" ];
     };
   };
 

@@ -35,10 +35,7 @@ let
       # 256k 並みの decode 速度 (163 tok/s) を取るために切ったので Strata 版と揃えない
       contextWindow = 131072;
     }
-    {
-      id = "qwen3.8-flash-next:125b-a6b";
-      contextWindow = 262144;
-    }
+    # qwen3.8 (base) は Basalt 版のみ。Strata 版の qwen3.8 は運用を外した (llama/strata.nix)
     {
       id = "qwen3.8-flash-next:125b-a6b-basalt";
       contextWindow = 262144;
