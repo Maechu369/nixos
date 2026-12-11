@@ -90,57 +90,6 @@ in
           '';
           aliases = [ "qwen3.6" ];
         };
-        "qwen3.5:4b" = {
-          # hf download unsloth/Qwen3.5-4B-GGUF Qwen3.5-4B-Q4_K_M.gguf --local-dir . --dry-run
-          cmd = ''
-            ${llama-server}
-              --port ''${PORT}
-              -m /var/lib/llama/models/Qwen3.5-4B-Q4_K_M.gguf
-              -ngl 999
-              -c 65536
-              --flash-attn on
-              --cache-type-k q8_0
-              --cache-type-v q8_0
-              --jinja
-              --spec-type ngram-simple --spec-draft-n-max 64
-              --no-webui
-          '';
-          aliases = [ "qwen3.5" ];
-        };
-        "qwen2.5-coder:14b" = {
-          # hf download Qwen/Qwen2.5-Coder-14B-Instruct-GGUF qwen2.5-coder-14b-instruct-q4_k_m.gguf --local-dir . --dry-run
-          cmd = ''
-            ${llama-server}
-              --port ''${PORT}
-              -m /var/lib/llama/models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
-              -ngl 999
-              -c 32768
-              --flash-attn on
-              --cache-type-k q8_0
-              --cache-type-v q8_0
-              --jinja
-              --spec-type ngram-simple --spec-draft-n-max 64
-              --no-webui
-          '';
-          aliases = [ "qwen2.5-coder" ];
-        };
-        "qwen2.5-coder:3b" = {
-          # hf download Qwen/Qwen2.5-Coder-3B-Instruct-GGUF qwen2.5-coder-3b-instruct-q4_k_m.gguf --local-dir . --dry-run
-          cmd = ''
-            ${llama-server}
-              --port ''${PORT}
-              -m /var/lib/llama/models/qwen2.5-coder-3b-instruct-q4_k_m.gguf
-              -ngl 999
-              -c 32768
-              --flash-attn on
-              --cache-type-k q8_0
-              --cache-type-v q8_0
-              --jinja
-              --spec-type ngram-simple --spec-draft-n-max 64
-              --no-webui
-          '';
-          aliases = [ "qwen2.5-coder:3b" ];
-        };
         "gemma4:12b" = {
           # hf download unsloth/gemma-4-12b-it-GGUF gemma-4-12b-it-Q4_K_M.gguf --local-dir . --dry-run
           cmd = ''
