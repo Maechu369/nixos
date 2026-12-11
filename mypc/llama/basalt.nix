@@ -237,14 +237,19 @@ in
   };
 
   services.llama-swap.settings.models."swift1.5-flash-next:125b-a6b-basalt" = {
-    # pack 化には元 GGUF が必要 (88GB、mmproj は上の Qwen3.8 pack と同じファイル):
-    #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ3_XXS/*" \
+    # pack 化には元 GGUF が必要 (72.5 GiB、mmproj は上の Qwen3.8 pack と同じファイル):
+    #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ2_S/*" \
     #     --local-dir /var/lib/llama/models
-    #   python3 tools/convert/convert.py \
-    #     --gguf /var/lib/llama/models/IQ3_XXS/Swift-1.5-Qwen3.8-Flash-Next-IQ3_XXS-00001-of-00002.gguf \
-    #     --sections-from /var/lib/llama/models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
-    #     --out /var/lib/llama/models/Swift-1.5-Qwen3.8-FN-IQ3_XXS.basalt --compat-bf16
-    #   → 18 sections 85.7 GiB / 298 s (verify_pack.py exit 0)
+    #   docker run --rm --entrypoint python --shm-size 8g \
+    #     -v /var/lib/llama/models:/models -v ~/basalt-v0.7.2/tools:/tools \
+    #     basalt:0.7.2 /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
+    #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
+    #       --out /models/Swift-1.5-Qwen3.8-FN-IQ2_S.basalt --compat-bf16 --force
+    #   → 18 sections 76.1 GiB / 522 s (verify_pack.py exit 0)
+    # quant 選び: expert が gu=IQ2_S + d=IQ4_NL (42.77 GiB) で全文 resident、
+    #   per_layer_token_embd.weight が IQ4_NL (engine が受理)。IQ2_XS / IQ2_XXS / Q2_K /
+    #   Q3_K_S / IQ1_* は PLE が Q4_0 なので engine が起動を拒否する。
+    # 元 GGUF の expert 型を見るには (shard1 の先頭 16 MiB だけ読む): tools/ は不要
     # --sections-from が drafter (mtp/*) と vision projector と chat template を供給する。
     # GGUF 側に MTP テンサが無いので drafter はこれしか方法が無い。
     # hc (hyper-connection) 行が IQ3_XXS / IQ4_NL で入っているので --compat-bf16 必須
