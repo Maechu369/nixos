@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "engine": {
+    "max-context": 262144,
+    "kv": "int8",
+    "spec": 8,
+    "prefill": "auto",
+    "prefill-cpu-share": 0.6,
+    "ram-reserve-mib": 3072,
+    "vram-reserve-mib": 300,
+    "conversation-cache-disk-mib": 8192,
+    "expert-profile-save": "/data/iq2s.prof"
+  },
+  "models": [
+    {
+      "alias": "swift1.5-flash-next:125b-a6b-basalt",
+      "model": "/models/Swift-1.5-Qwen3.8-FN-IQ2_S.basalt",
+      "gpu": "0",
+      "vision": "dynamic",
+      "idle-unload": 300,
+      "max-running": 1
+    }
+  ],
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  }
+}

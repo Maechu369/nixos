@@ -1,8 +1,8 @@
-# Basalt (jesdga95/basalt v0.7.1) を llama-swap の一モデルとして追加する。
+# Basalt (jesdga95/basalt v0.7.2) を llama-swap の一モデルとして追加する。
 # Strata 版 (llama/strata.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
-# イメージはリリース添付の prebuilt archive (basalt-v0.7.1-linux-x64.tar.gz) を
+# イメージはリリース添付の prebuilt archive (basalt-v0.7.2-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
 # libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
@@ -15,9 +15,9 @@
 #
 # GSQ-RCO IQ3_XXS (Strata で使っている重文) を流用する変換はソースツリーが要る
 # (archive の tools/ に convert.py は同梱されない):
-#   git clone --depth 1 -b v0.7.1 https://github.com/jesdga95/basalt /srv/basalt-src
+#   git clone --depth 1 -b v0.7.2 https://github.com/jesdga95/basalt /srv/basalt-src
 #   docker run --rm -v /var/lib/llama/models:/models -v /srv/basalt-src/tools:/tools \
-#     basalt:0.7.1 python /tools/convert/convert.py \
+#     basalt:0.7.2 python /tools/convert/convert.py \
 #       --gguf /models/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
 #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
 #       --out /models/FN-GSQ-IQ3_XXS.basalt
@@ -31,11 +31,31 @@
 #   * swap 時に llama-swap は evict 対象を stop してから target を起動する
 #     (doSwap)。basalt の SIGTERM 停止は実測 <1s なので unloadTimeout 150 で余裕。
 #   * Flash-Next は experts を VRAM cache / page-lock RAM / SSD の3層に置く。
-#     この筐体の page-lock 上限は ~37GiB ("resident-budget-gib 46.0 too high:
-#     44.3 GiB free … max 37.1")。auto 配置 + 保存なしだと hit 68% で decode 80
-#     tok/s。resident-budget-gib 37 + expert-profile-save で hit 87% / ~146 tok/s。
+#     resident-budget-gib を数値で固定すると、その値が起動時の max を超えた時点で
+#     engine が fatal 落ちする (error: --resident-budget-gib 35.0 too high: … max 34.4)。
+#     llama-swap 側は "upstream process exited unexpectedly" として 503 を返すだけなので
+#     原因が分かりにくい。max は直前に読んだ file cache 等で動く (この筐体で
+#     idle 時 37.1 / swap 直後 34.4) → config では **auto に任せる**。
+#     参考: auto 配置だと hit 68% / decode 80 tok/s、固定 37 + expert-profile-save で
+#     hit 87% / ~146 tok/s。profile 保存は効果があるので残す。
 #     配置の学習中 (起動直後の初回) は 10 tok/s 程度 — basalt 自身も「再起動直後
 #     の round はベンチから外せ」と書いている。
+#   * 実測スイープ (swift pack、排他、client 3 回目 / engine / expert cache hit):
+#       ctx 262144 + slots 既定(64) + reserve 700 : 147.5 / 141.8 / 88.2%
+#       ctx 262144 + max-running 4  + reserve 700 : 154.1 / 147.7 / 89.7%
+#       ctx 131072 + max-running 4  + reserve 300 : 163.0 / 156.1 / 91.2%
+#     IQ2_S pack  adopt 後 (mr4 / reserve 256 / ctx 131072):
+#       214.7 / 204.2 / 92.1%  (experts 42.77 GiB: VRAM 9.0 + RAM 33.8 + SSD 0.0)
+#     pack による差 (mr4 / ctx 131072 / reserve 256):
+#       IQ3_XXS experts 52.15 GiB → SSD 4.4 GiB  → 152.0 tok/s  hit 90.5%
+#       公式   experts 46.84 GiB → SSD 0.0 GiB  → 177.5 tok/s  hit 92.4%
+#       IQ2_S  experts 42.77 GiB → SSD 0.0 GiB  → 204.2 tok/s  hit 92.1%  ← 採用
+#     IQ2_XS は engine が起動しない: per_layer_token_embd.weight が Q4_0 で不受理
+#     (受理: IQ4_NL / Q5_0 / Q5_1 / Q8_0 / BF16 / EXL3R)。IQ2_S・IQ2_M は IQ4_NL
+#       ctx  65536 + max-running 4  + reserve 300 : 161.1 / 153.5 / 91.1%  (頭打ち)
+#     KV スロット (64 × 262144 = 7.04 GiB、うち 6.93 GiB が expert cache の枠) が
+#     効くので max-running と max-context を切る。同一モデルの Strata 版
+#     (GSQ-RCO IQ3_XXS) は 148.0 / 146.8 / hit 94.7% なので、この設定なら速い。
 #   * CPU に AVX-512 が無い (Ryzen 7 5700X) と起動毎に "the expert kernels run on
 #     AVX-2" 警告。CPU 側 expert 演算が頭打ちになる (リファレンスは AVX-VNNI 機)。
 #   * experts は page-lock される → swap/zram は当てにできない。ram-reserve-mib
@@ -48,19 +68,37 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   basalt-key = "passwordpassword";
-  basalt-version = "0.7.1";
+  basalt-version = "0.7.2";
   basalt-image-name = "basalt:${basalt-version}";
   proxy-port = 18082;
   container-port = 18083;
   pack-file = "Qwen3.8-FN-UD-IQ3_XXS.basalt";
+  # GGUF をそのままは読めない。tools/convert/convert.py で pack 化したものを使う
+  pack-file-swift = "Swift-1.5-Qwen3.8-FN-IQ2_S.basalt";
   models-dir = "/var/lib/llama/models"; # llama/default.nix の GGUF と同じ場所
+
+  # 両モデルが同一のコンテナ名 basalt / 同一 port を共有する (llama-swap が swap 時に止める)
+  basaltCmd = dataDir: ''
+    ${docker} run
+      --rm
+      --name basalt
+      --device=nvidia.com/gpu=all
+      -p 127.0.0.1:${toString container-port}:8080
+      --ulimit memlock=-1:-1
+      --shm-size 2g
+      --stop-timeout 120
+      -v ${dataDir}:/data
+      -v ${models-dir}:/models:ro
+      ${basalt-image-name}
+      --api-key ${basalt-key}
+  '';
 
   # リリースの prebuilt archive を展開するだけ (nvcc ビルド無し)
   # basalt の needs: libcudart.so.13 libcublas.so.13 libcublasLt.so.13
   #                  libstdc++.so.6 (>= GLIBCXX_3.4.32) libm libgcc_s libc
   basalt-tar = pkgs.fetchurl {
     url = "https://github.com/jesdga95/basalt/releases/download/v${basalt-version}/basalt-v${basalt-version}-linux-x64.tar.gz";
-    sha256 = "sha256-/nBdsjLMXHnKiSZU2IOiNQrNXZ1FHWMmGG6ej1fbszI=";
+    sha256 = "sha256-L+oK/d/JX2hgYokFyAAda7HmXkUU/26SPIzCQTRqoE0=";
   };
   basalt-tree =
     pkgs.runCommand "basalt-tree"
@@ -172,34 +210,22 @@ in
       RemainAfterExit = true;
     };
     script = ''
-      mkdir -p /basalt-data/config
+      mkdir -p /basalt-data/config /basalt-data/config-swift
       # HOME=/data: engine log と conversation disk tier がここに書かれる
-      chmod 0777 /basalt-data/config
+      chmod 0777 /basalt-data/config /basalt-data/config-swift
       install -m 0644 ${./basalt-config.json} /basalt-data/config/basalt_config.json
+      install -m 0644 ${./basalt-config-swift.json} /basalt-data/config-swift/basalt_config.json
       # models は llama/default.nix と同じ /var/lib/llama/models (読み取りでマウント)
-      if ! ls ${models-dir}/${pack-file} >/dev/null 2>&1; then
-        echo "pack not found: ${models-dir}/${pack-file}"
-      fi
+      for f in ${pack-file} ${pack-file-swift}; do
+        ls ${models-dir}/"$f" >/dev/null 2>&1 || echo "pack not found: ${models-dir}/$f"
+      done
     '';
   };
 
   # ── llama-swap の一モデルとして (Strata 版と同型) ───────────────────
   services.llama-swap.settings.models."qwen3.8-flash-next:125b-a6b-basalt" = {
     # hf download jesdga/Qwen3.8-Flash-Next-Basalt Qwen3.8-FN-UD-IQ3_XXS.basalt --local-dir /var/lib/llama/models --dry-run
-    cmd = ''
-      ${docker} run
-        --rm
-        --name basalt
-        --device=nvidia.com/gpu=all
-        -p 127.0.0.1:${toString container-port}:8080
-        --ulimit memlock=-1:-1
-        --shm-size 2g
-        --stop-timeout 120
-        -v /basalt-data/config:/data
-        -v ${models-dir}:/models:ro
-        ${basalt-image-name}
-        --api-key ${basalt-key}
-    '';
+    cmd = basaltCmd "/basalt-data/config";
     # Basalt のルーターは model 名が alias と一致しないと 404 を返す
     proxyModelName = "qwen3.8-flash-next:125b-a6b-basalt";
     proxy = "http://127.0.0.1:${toString proxy-port}";
@@ -208,6 +234,33 @@ in
     # 無活動時 RAM 40GB / VRAM 12GB を速めに返す (globalTTL 300 より短く)
     ttl = 180;
     aliases = [ "qwen3.8-basalt" ];
+  };
+
+  services.llama-swap.settings.models."swift1.5-flash-next:125b-a6b-basalt" = {
+    # pack 化には元 GGUF が必要 (72.5 GiB、mmproj は上の Qwen3.8 pack と同じファイル):
+    #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ2_S/*" \
+    #     --local-dir /var/lib/llama/models
+    #   docker run --rm --entrypoint python --shm-size 8g \
+    #     -v /var/lib/llama/models:/models -v ~/basalt-v0.7.2/tools:/tools \
+    #     basalt:0.7.2 /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
+    #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
+    #       --out /models/Swift-1.5-Qwen3.8-FN-IQ2_S.basalt --compat-bf16 --force
+    #   → 18 sections 76.1 GiB / 522 s (verify_pack.py exit 0)
+    # quant 選び: expert が gu=IQ2_S + d=IQ4_NL (42.77 GiB) で全文 resident、
+    #   per_layer_token_embd.weight が IQ4_NL (engine が受理)。IQ2_XS / IQ2_XXS / Q2_K /
+    #   Q3_K_S / IQ1_* は PLE が Q4_0 なので engine が起動を拒否する。
+    # 元 GGUF の expert 型を見るには (shard1 の先頭 16 MiB だけ読む): tools/ は不要
+    # --sections-from が drafter (mtp/*) と vision projector と chat template を供給する。
+    # GGUF 側に MTP テンサが無いので drafter はこれしか方法が無い。
+    # hc (hyper-connection) 行が IQ3_XXS / IQ4_NL で入っているので --compat-bf16 必須
+    # (engine は hc を BF16 で読む)。
+    cmd = basaltCmd "/basalt-data/config-swift";
+    proxyModelName = "swift1.5-flash-next:125b-a6b-basalt";
+    proxy = "http://127.0.0.1:${toString proxy-port}";
+    cmdStop = "${docker} stop --timeout 120 basalt";
+    unloadTimeout = 150;
+    ttl = 180;
+    aliases = [ "swift1.5-basalt" ];
   };
 
   services.nginx.virtualHosts."127.0.0.1:${toString proxy-port}" = {
