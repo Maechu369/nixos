@@ -43,7 +43,15 @@
 #   * 実測スイープ (swift pack、排他、client 3 回目 / engine / expert cache hit):
 #       ctx 262144 + slots 既定(64) + reserve 700 : 147.5 / 141.8 / 88.2%
 #       ctx 262144 + max-running 4  + reserve 700 : 154.1 / 147.7 / 89.7%
-#       ctx 131072 + max-running 4  + reserve 300 : 163.0 / 156.1 / 91.2%  ← 採用
+#       ctx 131072 + max-running 4  + reserve 300 : 163.0 / 156.1 / 91.2%
+#     IQ2_S pack  adopt 後 (mr4 / reserve 256 / ctx 131072):
+#       214.7 / 204.2 / 92.1%  (experts 42.77 GiB: VRAM 9.0 + RAM 33.8 + SSD 0.0)
+#     pack による差 (mr4 / ctx 131072 / reserve 256):
+#       IQ3_XXS experts 52.15 GiB → SSD 4.4 GiB  → 152.0 tok/s  hit 90.5%
+#       公式   experts 46.84 GiB → SSD 0.0 GiB  → 177.5 tok/s  hit 92.4%
+#       IQ2_S  experts 42.77 GiB → SSD 0.0 GiB  → 204.2 tok/s  hit 92.1%  ← 採用
+#     IQ2_XS は engine が起動しない: per_layer_token_embd.weight が Q4_0 で不受理
+#     (受理: IQ4_NL / Q5_0 / Q5_1 / Q8_0 / BF16 / EXL3R)。IQ2_S・IQ2_M は IQ4_NL
 #       ctx  65536 + max-running 4  + reserve 300 : 161.1 / 153.5 / 91.1%  (頭打ち)
 #     KV スロット (64 × 262144 = 7.04 GiB、うち 6.93 GiB が expert cache の枠) が
 #     効くので max-running と max-context を切る。同一モデルの Strata 版
@@ -66,7 +74,7 @@ let
   container-port = 18083;
   pack-file = "Qwen3.8-FN-UD-IQ3_XXS.basalt";
   # GGUF をそのままは読めない。tools/convert/convert.py で pack 化したものを使う
-  pack-file-swift = "Swift-1.5-Qwen3.8-FN-IQ3_XXS.basalt";
+  pack-file-swift = "Swift-1.5-Qwen3.8-FN-IQ2_S.basalt";
   models-dir = "/var/lib/llama/models"; # llama/default.nix の GGUF と同じ場所
 
   # 両モデルが同一のコンテナ名 basalt / 同一 port を共有する (llama-swap が swap 時に止める)

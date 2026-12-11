@@ -41,12 +41,15 @@ RAMRES="${RAM_RESERVE_MIB:-}"
 RAMRES="${RAM_RESERVE_MIB:-}"
 PACK="${PACK:-swift}"
 if [ "$PACK" = official ]; then
-  SRC_CFG="$(dirname "$0")/basalt-config.json"
-  SRC_PROF="${TUNE_PROF:-/basalt-data/config/.cache/basalt/fn.prof}"
+  SRC_CFG="$(dirname "$0")/basalt-config.json"; DATA=/basalt-data/config
 else
-  SRC_CFG="$(dirname "$0")/basalt-config-swift.json"
-  SRC_PROF="${TUNE_PROF:-/basalt-data/config-swift/.cache/basalt/swift.prof}"
+  SRC_CFG="$(dirname "$0")/basalt-config-swift.json"; DATA=/basalt-data/config-swift
 fi
+# expert-profile は config の expert-profile-save から導する (pack を変えても追従する)
+if [ -z "${TUNE_PROF:-}" ]; then
+  TUNE_PROF="$DATA/$(python3 -c "import json,sys;print(json.load(open('$SRC_CFG'))['engine']['expert-profile-save'].split('/')[-1])")"
+fi
+SRC_PROF="$TUNE_PROF"
 PROF=$(basename "$SRC_PROF")
 export PROF
 MODEL=$(python3 -c "import json,sys;print(json.load(open('$SRC_CFG'))['models'][0]['alias'])")
