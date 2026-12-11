@@ -1,7 +1,7 @@
 {
   "version": 2,
   "engine": {
-    "max-context": 131072,
+    "max-context": 262144,
     "kv": "int8",
     "spec": 8,
     "prefill": "auto",
