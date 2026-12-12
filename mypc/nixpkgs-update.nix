@@ -3,8 +3,8 @@
 # 作業は /etc/nixos (= /home/hiroki/nixos) の worktree (StateDirectory の下) で
 # 行う。もとの作業ツリーには触らないので、ユーザが master で自由に作業できる。
 #
-# 電源オフ / スリープで発火出来なかった日は Persistent = true により起動後に
-# 巻き戻して走らせるので、翌日以降に持ち越しされる。
+# 電源オフ / スリープで 03:00 の発火を通過した場合は巻き戻しはせず (Persistent
+# なし)、そのまま次の 03:00 を待つ (＝実行出来なかった日はスキップ)。
 #
 # 手順 (systemd.nixpkgs-update.service):
 #   1. 作業ツリーに worktree を生やす (無い場合は master から branch pkgs を作る)
@@ -137,12 +137,9 @@ in
       # OnCalendar の時刻はシステムの locale (/etc/localtime = Asia/Tokyo) で
       # 評価されるので、そのまま JST03:00 と書く
       OnCalendar = "*-*-* 03:00:00";
-      # 電源オフ / スリープで発火出来なかった日を起動後の巻き戻しで走らせる
-      # = 実行出来なかった日を翌日以降に持ち越す
-      Persistent = true;
-      # 巻き戻し (Persistent) はこの幅以内に着地する。既定 (60s) だと
-      # 03:00 ぴったりの発火が保証できない幅なので縮める
-      AccuracySec = "1min";
+      # 発火の揺らぎ幅。03:00 ぴったりに固定せず、この幅 (既定 1min) 以内に
+      # ランダムに着地させる。1h に拡大して深夜〜早朝に散らす
+      AccuracySec = "1h";
       Unit = "nixpkgs-update.service";
     };
   };
