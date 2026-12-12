@@ -8,15 +8,16 @@
 #
 # 手順 (systemd.nixpkgs-update.service):
 #   1. 作業ツリーに worktree を生やす (無い場合は master から branch pkgs を作る)
-#   2. 作業前 (この location = 作業ツリー HEAD) を控える
+#   2. 作業前 (この location = 作業ツリー HEAD) を控えて EXIT trap を仕掛ける。
+#      以降で非 0 で抜ける (merge 衝突, flake update 失敗, build 失敗 など)
+#      時はこの位置まで roll back する
 #   3. master を pkgs に merge する
 #   4. nix flake update で lock file を最新の入力に更新する
 #   5. 3 と 4 の両方に更新が無い (master の merge 済みで lock file が動かない)
 #      場合は 6 以降をスキップする
-#   6. nixos-rebuild build (system.build.toplevel の build) が成功することを
-#      確認する。switch しないので root = sudo は不要。失敗したら 3 以降の
-#      変更 (merge commit と lock file) を roll back して失敗で抜ける
-#   7. lock file が動いた時だけ commit する
+#   6. nixos-rebuild build (system.build.toplevel の build) を実行する。switch
+#      しないので root = sudo は不要
+#   7. lock file が動いた時だけ commit する (GPG 署名は off)
 #
 # service はユーザ権限 (User = username) で動かす。store に書くのは nix daemon
 # (root) なので、この service 自身は権限を必要としない。
@@ -60,6 +61,11 @@ in
       GIT_AUTHOR_EMAIL = "nixpkgs-update@home.arpa";
       GIT_COMMITTER_NAME = "nixpkgs-update";
       GIT_COMMITTER_EMAIL = "nixpkgs-update@home.arpa";
+      # service 側には gpg agent が無いので commit.gpgsign=true が効いていると
+      # commit が失敗する。この service での commit は署名しない
+      GIT_CONFIG_COUNT = "1";
+      GIT_CONFIG_KEY_0 = "commit.gpgsign";
+      GIT_CONFIG_VALUE_0 = "false";
     };
     path = with pkgs; [
       gnugrep
@@ -80,17 +86,20 @@ in
       fi
       cd ${worktree}
 
-      # 2. 以降で作る commit (merge) と lock file の変更を、build 失敗時に
+      # 2. 以降で作る commit (merge) と lock file の変更を、非 0 で抜ける時に
       # この位置まで roll back する
       old_head=$(git rev-parse HEAD)
       echo "worktree: HEAD = $old_head"
+      trap 'if [ "$?" -ne 0 ]; then
+        echo "失敗したので $old_head まで roll back します"
+        git reset --hard "$old_head"
+      fi' EXIT
 
-      # 3. master を pkgs に merge する。master が既に merge 済みなら
-      # "Already up to date" と出て何も変わらないので、更新フラグを下に伝える
-      merge=$(git merge --no-edit --no-ff master 2>&1) || true
-      echo "$merge"
+      # 3. master を pkgs に merge する。master が HEAD に既に merge 済み
+      # (master 側に新しい commit が無い) なら更新無しと見る
+      git merge --no-edit --no-ff master || true
       merged=0
-      if echo "$merge" | grep -qi "Already up to date"; then
+      if git merge-base --is-ancestor master HEAD; then
         merged=1
       fi
 
@@ -107,13 +116,9 @@ in
         exit 0
       fi
 
-      # 6. nixos-rebuild が成功することを確認する。switch しないので root 不要。
-      # 失敗したら 3 以降 (merge commit と lock file) の変更を roll back する
-      if ! nixos-rebuild --flake "${worktree}#${system}" -L build; then
-        echo "build に失敗しました。$old_head まで roll back します"
-        git reset --hard "$old_head"
-        exit 1
-      fi
+      # 6. nixos-rebuild を実行する。switch しないので root 不要。失敗したら
+      # set -e で抜けて、上の EXIT trap が roll back する
+      nixos-rebuild --flake "${worktree}#${system}" -L build
 
       # 7. lock file が動いた時だけ commit する
       git add flake.nix flake.lock
