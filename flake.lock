@@ -285,11 +285,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796906369,
-        "narHash": "sha256-vEeIESsXzY8A7cbv5ZdZ47ManqEcfrxcX6qUUvoxqQU=",
+        "lastModified": 1797081500,
+        "narHash": "sha256-9IrIkP24q8lL2Qz/8d5hYRzlhDS9XdkPXGpvbwTc368=",
         "owner": "NixOS",
         "repo": "nixos-hardware",
-        "rev": "0837393fc236f9decb96b58db40e637cef852410",
+        "rev": "30df15cf202a5afb53eb10139ae6b8dc7ab2c920",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797037321,
-        "narHash": "sha256-fsFoNsUlxnmue+C4aE3o+wRPGqUHqcEo90R/Jq5DxaQ=",
+        "lastModified": 1797097312,
+        "narHash": "sha256-jzLClFFqEiiYuNH33MNvbmqZaGNwPoCLmlyjynsZVuA=",
         "owner": "can1357",
         "repo": "oh-my-pi",
-        "rev": "ec6b512c2264c21be4fa91f95eac7f8f9b2253c5",
+        "rev": "e7e310f5dd7a650bd8c2272a961ee43d135aca94",
         "type": "github"
       },
       "original": {
@@ -433,11 +433,11 @@
         "nixpkgs-darwin-x64": "nixpkgs-darwin-x64_2"
       },
       "locked": {
-        "lastModified": 1797043164,
-        "narHash": "sha256-2LdJm93bz8Qhq311PhqwVMsJgj2zFCeuKBV9JyQUob4=",
+        "lastModified": 1797097367,
+        "narHash": "sha256-7WAYZrJMj3dGQNUCH6vEQQdzNDkdBt7ZIQAuB13moYU=",
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "8d3d0b452c1f4fabe4bdd277df1a5dc616523fc2",
+        "rev": "49f07ad832bbc5479d670b894258064d6aa14989",
         "type": "github"
       },
       "original": {
