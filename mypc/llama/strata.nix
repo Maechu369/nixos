@@ -57,7 +57,7 @@ in
           -e STRATA_NO_ARENA_THP=1
           ${strata-image}
       '';
-      aliases = [ "qwen4:35b-a3b" ];
+      aliases = [ "qwen4" ];
     };
     "swift1.5-flash-next:125b-a6b" = strataCommon // {
       cmd = ''
