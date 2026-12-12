@@ -18,7 +18,9 @@
       "gpu": "0",
       "vision": "dynamic",
       "idle-unload": 300,
-      "max-running": 1
+      "max-running": 1,
+      "repetition-penalty": 1.1,
+      "penalty-last-n": 64
     }
   ],
   "server": {

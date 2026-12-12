@@ -52,7 +52,9 @@ in
       # worktree を置く場所。起動時に作られ このユーザが書けるになる
       StateDirectory = "nixpkgs-update";
       # flake update から build まで全体
-      TimeoutMaxSec = 12 * 3600;
+      # (oneshot なので start が起動からの合計時間。既定の TimeoutStartSec (90s)
+      # だと足りない)
+      TimeoutStartSec = 12 * 3600;
       CPUQuota = "50%";
     };
     # git commit (pre-commit hook) と nixos-rebuild が自分の tool を探せるようにする
