@@ -105,7 +105,7 @@ in
               --spec-type ngram-simple --spec-draft-n-max 64
               --no-webui
           '';
-          aliases = [ "gemma4:12b" ];
+          aliases = [ "gemma4" ];
         };
       };
     };
