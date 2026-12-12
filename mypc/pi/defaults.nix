@@ -108,10 +108,17 @@ in
       baseUrl = "http://localhost:8081/v1";
       api = "openai-completions";
       apiKey = "local";
+      # 全モデル vision 対応 (Qwen3.5/3.8 と Gemma 4 は画像エンコーダ込み)。
+      # llama-swap -> Basalt/Strata のパックは vision projector をロードして
+      # 提供しているので、入力に image を宣言して通してもらう。
       models = map (m: {
         id = m.id;
         name = m.id;
         reasoning = false;
+        input = [
+          "text"
+          "image"
+        ];
         contextWindow = m.contextWindow;
         maxTokens = 8192;
       }) models;
