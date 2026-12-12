@@ -1,23 +1,22 @@
-# 毎日 JST03:00 に nixpkgs input を Hydra の最新成功 build に合わせて更新し、
-# system を build して commit するサービス。
+# 毎日 JST03:00 に flake lock を更新し、system を build して commit するサービス。
 #
-# 作業は /home/hiroki/nixos の worktree (StateDirectory の下) で行う。
-# もとの作業ツリーには触らないので、ユーザが master で自由に作業できる。
+# 作業は /etc/nixos (= /home/hiroki/nixos) の worktree (StateDirectory の下) で
+# 行う。もとの作業ツリーには触らないので、ユーザが master で自由に作業できる。
 #
 # 電源オフ / スリープで発火出来なかった日は Persistent = true により起動後に
 # 巻き戻して走らせるので、翌日以降に持ち越しされる。
 #
 # 手順 (systemd.nixpkgs-update.service):
-#   1. hydra-check で最新の成功 build を引き、その build ページから
-#      nixpkgs の git rev を得る
-#   2. 作業ツリーに worktree を生やす (無い場合は master から branch pkgs を作る)
+#   1. 作業ツリーに worktree を生やす (無い場合は master から branch pkgs を作る)
+#   2. 作業前 (この location = 作業ツリー HEAD) を控える
 #   3. master を pkgs に merge する
-#   4. flake.nix の nixpkgs.url の hash を上の rev に書き換える。
-#      既に同じなら以降 (flake update / rebuild / commit) をスキップする
-#   5. nix flake update
+#   4. nix flake update で lock file を最新の入力に更新する
+#   5. 3 と 4 の両方に更新が無い (master の merge 済みで lock file が動かない)
+#      場合は 6 以降をスキップする
 #   6. nixos-rebuild build (system.build.toplevel の build) が成功することを
-#      確認する。switch しないので root = sudo は不要
-#   7. commit する
+#      確認する。switch しないので root = sudo は不要。失敗したら 3 以降の
+#      変更 (merge commit と lock file) を roll back して失敗で抜ける
+#   7. lock file が動いた時だけ commit する
 #
 # service はユーザ権限 (User = username) で動かす。store に書くのは nix daemon
 # (root) なので、この service 自身は権限を必要としない。
@@ -37,13 +36,10 @@ let
   system = "mypc";
   # 作業 branch。worktree を生やす時に master から作る
   branch = "pkgs";
-  # hydra-check の job 名。flake の nixpkgs input は github:nixos/nixpkgs/<rev>
-  # = nixos-unstable 系なので nixos/unstable の最新の成功 build を最新とする
-  job = "nix";
 in
 {
   systemd.services."nixpkgs-update" = {
-    description = "Update nixpkgs input to the latest Hydra build and build the system";
+    description = "Update flake lock, build the system and commit";
     # flake update / build で net が必要
     wants = [ "network-online.target" ];
     after = [ "network-online.target" ];
@@ -66,31 +62,15 @@ in
       GIT_COMMITTER_EMAIL = "nixpkgs-update@home.arpa";
     };
     path = with pkgs; [
-      coreutils
-      curl
-      git
       gnugrep
-      gnused
-      jq
+      git
       nix
       nixos-rebuild
     ];
     script = ''
       set -euo pipefail
 
-      # 1. hydra-check で最新の成功 build を引き、build ページから nixpkgs の rev を得る
-      rev=$(
-        ${pkgs.hydra-check}/bin/hydra-check ${job} --short --json |
-          ${pkgs.jq}/bin/jq -r 'to_entries[].value[] | select(.success) | .build_url' |
-          tail -n 1 |
-          ${pkgs.findutils}/bin/xargs --no-run-if-empty ${pkgs.curl}/bin/curl --silent --location |
-          sed -n 's,.*full revision: \([0-9a-f]*\).*,\1,p' |
-          tail -n 1
-      )
-      echo "hydra: 最新の成功 build の nixpkgs rev = $rev"
-      test -n "$rev"
-
-      # 2. 作業ツリーに worktree を生やす。無い場合は master (main の HEAD) から
+      # 1. 作業ツリーに worktree を生やす。無い場合は master (main の HEAD) から
       # branch ${branch} を作って読む。master 自体には触れない
       if git -C ${main} worktree list --porcelain | grep -q "^worktree ${worktree}$"; then
         echo "worktree: ${worktree} は存在します"
@@ -100,27 +80,48 @@ in
       fi
       cd ${worktree}
 
-      # 3. master を pkgs に merge する
-      git merge --no-edit --no-ff master
+      # 2. 以降で作る commit (merge) と lock file の変更を、build 失敗時に
+      # この位置まで roll back する
+      old_head=$(git rev-parse HEAD)
+      echo "worktree: HEAD = $old_head"
 
-      # 4. nixpkgs.url の hash を上の rev に変更する。同じなら以降をスキップ
-      current=$(sed -n 's,.*nixpkgs.url = "github:nixos/nixpkgs/\([0-9a-f]*\)".*,\1,p' flake.nix)
-      echo "flake.nix: nixpkgs rev = $current"
-      if [ "$current" = "$rev" ]; then
-        echo "nixpkgs.url は最新 ($rev)。flake update / build / commit をスキップします"
-        exit 0
+      # 3. master を pkgs に merge する。master が既に merge 済みなら
+      # "Already up to date" と出て何も変わらないので、更新フラグを下に伝える
+      merge=$(git merge --no-edit --no-ff master 2>&1) || true
+      echo "$merge"
+      merged=0
+      if echo "$merge" | grep -qi "Already up to date"; then
+        merged=1
       fi
-      sed -i -E 's#(nixpkgs\.url = "github:nixos/nixpkgs/)[0-9a-f]+(")#\1'"$rev"'\2#' flake.nix
 
-      # 5. nix flake update
+      # 4. lock file を最新の入力に更新する
       nix flake update --flake ${worktree}
 
-      # 6. nixos-rebuild が成功することを確認する。switch しないので root 不要
-      nixos-rebuild --flake "${worktree}#${system}" -L build
+      # 5. 3 と 4 の両方に更新が無ければ 6 以降をスキップする
+      lock_changed=0
+      if ! git diff --quiet HEAD -- flake.lock; then
+        lock_changed=1
+      fi
+      if [ "$merged" = 1 ] && [ "$lock_changed" = 0 ]; then
+        echo "master の merge も lock file の更新も無いので build / commit をスキップします"
+        exit 0
+      fi
 
-      # 7. commit
+      # 6. nixos-rebuild が成功することを確認する。switch しないので root 不要。
+      # 失敗したら 3 以降 (merge commit と lock file) の変更を roll back する
+      if ! nixos-rebuild --flake "${worktree}#${system}" -L build; then
+        echo "build に失敗しました。$old_head まで roll back します"
+        git reset --hard "$old_head"
+        exit 1
+      fi
+
+      # 7. lock file が動いた時だけ commit する
       git add flake.nix flake.lock
-      git commit -m "nix: nixpkgs ($rev) を更新し build しました"
+      if git diff --quiet --staged; then
+        echo "lock file に更新がなかったので commit しません"
+        exit 0
+      fi
+      git commit -m "nix: flake lock を更新し build しました"
     '';
   };
 

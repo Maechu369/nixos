@@ -15,6 +15,7 @@
     ./dns.nix
     ./build.nix
     ./backup.nix
+    ./nixpkgs-update.nix
     ./audit.nix
 
     ../component
