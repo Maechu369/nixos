@@ -7,7 +7,7 @@
 # なし)、そのまま次の 03:00 を待つ (＝実行出来なかった日はスキップ)。
 #
 # 手順 (systemd.nixpkgs-update.service):
-#   1. 作業ツリーに worktree を生やす (無い場合は master から branch pkgs を作る)
+#   1. 作業ツリーに worktree を生やす (無い場合は master から branch update を作る)
 #   2. 作業前 (この location = 作業ツリー HEAD) を控えて EXIT trap を仕掛ける。
 #      以降で非 0 で抜ける (merge 衝突, flake update 失敗, build 失敗 など)
 #      時はこの位置まで roll back する
@@ -36,7 +36,7 @@ let
   # nixos-rebuild に渡す flake の nixosConfigurations の key
   system = "mypc";
   # 作業 branch。worktree を生やす時に master から作る
-  branch = "pkgs";
+  branch = "update";
 in
 {
   systemd.services."nixpkgs-update" = {
@@ -82,7 +82,7 @@ in
         echo "worktree: ${worktree} は存在します"
       else
         echo "worktree: ${worktree} を ${main} の branch ${branch} から作ります"
-        git -C ${main} worktree add ${worktree} ${branch}
+        git -C ${main} worktree add --force ${worktree} ${branch}
       fi
       cd ${worktree}
 
@@ -95,7 +95,7 @@ in
         git reset --hard "$old_head"
       fi' EXIT
 
-      # 3. master を pkgs に merge する。master が HEAD に既に merge 済み
+      # 3. master を ${branch} に merge する。master が HEAD に既に merge 済み
       # (master 側に新しい commit が無い) なら更新無しと見る
       git merge --no-edit --no-ff master || true
       merged=0
