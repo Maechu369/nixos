@@ -4,7 +4,7 @@ let
 in
 {
   programs.omp = {
-    enable = true;
+    enable = false;
     settings = {
       startup = {
         quiet = true;
