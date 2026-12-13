@@ -5,10 +5,10 @@
 let
 in
 {
-  # Xvnc 用: ソフトウェア GL 実装 (llvmpipe/swast) と glx クライアント設定のため openGL を有効化する。
-  hardware.opengl = {
+  # Xvnc 用: ソフトウェア GL 実装 (llvmpipe/llvmpipe-swast, driSupport32Bit 改名先 enable32bit) と glx クライアント設定のため graphics を有効化し software GL を使用する。
+  hardware.graphics = {
     enable = true;
-    driSupport32Bit = false;
+    enable32Bit = false;
   };
 
   networking.firewall.allowedTCPPorts = [
@@ -69,10 +69,7 @@ in
 
   systemd.services.novnc-web = {
     description = "noVNC websocket proxy (:6080 -> localhost:5901)";
-    after = [
-      "network-online.target"
-      "x-vnc.service"
-    ];
+    after = [ "x-vnc.service" ];
     wants = [ "x-vnc.service" ];
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
