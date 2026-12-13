@@ -51,6 +51,8 @@ in
             xdotool
             scrot
             xclip
+            # GUI browser CLI (headful on :1; headless via --headless too)
+            chromium
           ]
         )
       );

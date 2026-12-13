@@ -24,6 +24,7 @@ in
     xkeyboard_config # XKB 配列データ (/run/current-system/sw/share/X11/xkb)
     openbox # WM (x-session サービスが使用)
     python3Packages.websockify # noVNC プロキシ (:6080)
+    chromium # GUI browser (systemd service "chromium-browser", software GL flags)
     novnc # noVNC の Web アセット
   ];
 
@@ -84,6 +85,24 @@ in
       '';
       Restart = "always";
       RestartSec = 5;
+    };
+  };
+  # GUI ドメイン: Chromium ブラウザを常時起動ではなく手動起動の systemd サービスとして追加 (display :1)。
+  systemd.services.chromium-browser = {
+    description = "Chromium desktop browser (manual start: systemctl start chromium-browser) on display :1";
+    after = [ "x-session.service" ];
+    wants = [ "x-session.service" ];
+
+    environment.DISPLAY = ":1";
+    serviceConfig = {
+      # GUI 起動 (VNC 経由で人間もクリック・タイピング可)。初回 profile なし警告は --no-first-run で無音化。
+      ExecStart =
+        "${pkgs.chromium}/bin/chromium-browser "
+        + "--no-sandbox --disable-dev-shm-usage --use-gl=angle "
+        + "--use-angle=swiftshader --start-maximized about:blank";
+      User = "openclaw"; # openclaw ユーザーの ~/.config に永続プロファイルを作成 (VM 内のみ安全)
+      Restart = "always";
+      RestartSec = 10;
     };
   };
 }
