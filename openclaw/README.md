@@ -1,38 +1,38 @@
 # openclaw
 
-MicroVM (microvm.nix) 上で動作するOpenclawホスト. mypc 上では `mypc/default.nix` の `microvm.vms.openclaw.flake = self` で起動し、`mypc/containers/openclaw.nix` が `openclaw.home.arpa` をリバースプロキシする.
+MicroVM (microvm.nix) 上で動作する OpenClaw ホスト. mypc 上では `mypc/default.nis` の `microvm.vms.openclaw.flake = self` で起動し、`mypc/containers/openclaw.nis` が `openclaw.home.arpa` をリバースプロキシする.
 
-- `default.nix` — flake出力 (`microvm.nixosModules.microvm` + home-manager)
-- `config.nix` — MicroVM構成のNixOS設定
-- `home.nix` — rootユーザーのHome Manager設定
-- `openclaw.nix` — `pkgs.openclaw` のビルド調整 (overrideAttrs)
+設定はドメイン別モジュールへ分割し, ルートモジュール (config.nix) の `imports` で読み込む. 共有コンポーネント (タイムゾーン/ロケール/フォント) は上位リポジトリの `../component/locale.nis` にある.
 
-## 共有コンポーネント
+| ファイル | ドメイン | 内容 |
+|---|---|---|
+| `config.nix` (root) | 共通基盤 | hostname, system.stateVersion, firewall enable, 各モジュールの imports |
+| `default.nix` | flake 出力 | nixosSystem モジュール列 (config.nix + home-manager), microvm.nix 評価設定 |
+| `home.nix` | root HM | root ユーザーの Home Manager 設定 |
 
-- `../component/locale.nix` — タイムゾーン / ロケール / フォント設定の共通モジュール。
-  `config.nis` の `imports` で読み込んでおり、VM 内では Noto CJK と絵文字
-  (`fontDir`) が利用可能な状態で起動する (デスクトップ表示用)。
+## VM (microvm.nis)
 
-## デスクトップ (:1) による閲覧・操作
+- `microvm.vcpu = 4; microvm.mem = 8192` (デスクトップスタックが CPU・メモリを多く消費するため増量済みの状態からの初期値)
+- tap インターフェース (`vm-openclaw`, MAC `mac.nix`), 静的アドレス `192.168.65.2/24`
+- 永続ボリューム `/var/lib` と `/home/openclaw`, store overlay 用 kernel module (overlay)
 
-microVM には PCI グラフィクスデバイスも KMS も無いため、TigerVNC の **Xvnc**
-(RFB サーバー内蔵の X server) をディスプレイとして起動する構成にした。
-全面的にソフトウェアレンダリング (`LIBGL_ALWAYS_SOFTWARE=1`) で動作する。
+## GUI デスクトップ (:1) による閲覧・操作
 
-- `x-vnc.service` — `Xvnc :1 -geometry 1920x1080 -depth 24 -ac` (:5901)
-    - 初回起動時に VNC パスワード (`openclaw`) を `/root/.vnc/passwd` に生成する。
-    - `-ac` により X クライアントのアクセス制御を無効化しているため、
-      `openclaw` ユーザー (gateway) は cookie なしで :1 に接続できる。
-- `x-session.service` — Openbox セッション (日本語配列読込, DPMS/スクリーンセーバ無効化)。
-- `novnc-web.service` — websockify による noVNC 中継 (:6080 → localhost:5901)。
+microVM に PCI グラフィクスデバイスも KMS も無いため, TigerVNC の **Xvnc** (RFB サーバー内蔵 X server, 全面ソフトウェアレンダリング) をディスプレイとして使用. agent は `DISPLAY=:1` に直接接続してスクショ (`scrot`) と合成入力 (`xdotool`) を行う.
 
-openclaw gateway 自体は `DISPLAY=:1` と `xdotool` / `scrot` / `xclip` を PATH に
-持つので、同一 VM 内でスクリーンショット取得と合成入力 (XTEST) ができる。
+- `gui.nix` — x-vnc.service (:5901), x-session (Openbox, JP 配列読込, DPMS/スクリーンセーバ無効化), novnc-web (:6080), hardware.opengl による software GL
+- 初期 VNC パスワードは `"openclaw"` (初回のみ `/root/.vnc/passwd` に自動生成)
 
-閲覧経路 (firewall で許可, tap ネットワークセグメントからのみ到達可):
+## OpenClaw アプリケーション (`application.nis`)
+
+- insecure package (`openclaw-2026.10.5`) を隔離された microVM 内でのみ許容する
+- gateway サービス (`systemd.services.openclaw`) — `DISPLAY=:1` + PATH にデスクトップ操作用ツール (xdotool/scrot/xclip) 付き; OpenClaw API :18789, root SSH 公開鍵のみログイン可
+
+閲覧経路は firewall で許可された VM 内セグメントからのみ到達可能:
 
 - `vncviewer 192.168.65.2:5901` (パスワード `openclaw`)
 - `http://192.168.65.2:6080/vnc.html?host=...&password=openclaw` (noVNC)
 
-デスクトップスタックはソフトウェアレンダリングのため CPU・メモリを多く消費する。
-`microvm.mem = 8192; microvm.smp = 4;` に増量している (ホストの余裕に合わせて調整)。
+## 共有コンポーネント
+
+- `../component/locale.nis` — タイムゾーン / ロケール / フォント設定の共通モジュール. VM 内では Noto CJK と絵文字 (`fontDir`) が利用可能な状態で起動する (デスクトップ表示用).
