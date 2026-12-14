@@ -412,11 +412,11 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1797184472,
-        "narHash": "sha256-F5QtHhpNIxYSz63b4vdextjwWSFYDsv3ppICSYS6ISY=",
+        "lastModified": 1797268209,
+        "narHash": "sha256-6/WcdPJQWrnD0m2Zc61VjjQEt/uGR7T6iivhjxkVSMU=",
         "owner": "can1357",
         "repo": "oh-my-pi",
-        "rev": "a777637d160b37e2791c518b8ba2f9b8f4f49929",
+        "rev": "5aef6af1a0f7756e1fbd98d9a6df8da257bdbc9a",
         "type": "github"
       },
       "original": {
@@ -433,11 +433,11 @@
         "nixpkgs-darwin-x64": "nixpkgs-darwin-x64_2"
       },
       "locked": {
-        "lastModified": 1797180500,
-        "narHash": "sha256-YHDamrrFsc9EnoG7YnsWuHEEtxslN/HUtzdD6aLZ5mM=",
+        "lastModified": 1797270625,
+        "narHash": "sha256-u0u9VnU8HSo8y6GpiQ4aHRfHVE8yylaIfKSNBdSkh+M=",
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "db59616a6ff116e36e8d43dd711b887f04769428",
+        "rev": "786f1db83124f6be111cdb325590c5f6beaa9f8d",
         "type": "github"
       },
       "original": {
@@ -456,11 +456,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1785762349,
-        "narHash": "sha256-jZhZkzAwc7f3exzcTDJWP2WCAchCv0iNC3UF/QsahdQ=",
+        "lastModified": 1797184887,
+        "narHash": "sha256-Z0iM55+w5aV4in4HWxaW59f2GmDpcpD6imwwUJmgbzg=",
         "owner": "nix-community",
         "repo": "plasma-manager",
-        "rev": "a19a2a029fa180911bd89c554dca1616e10f4c1d",
+        "rev": "d6a5bbf2124e734318b295fc6ed482611bf210dc",
         "type": "github"
       },
       "original": {
