@@ -116,20 +116,34 @@ in
   services.nginx.virtualHosts."llama.home.arpa" = {
     forceSSL = true;
     useACMEHost = domain;
-    locations."/" = {
-      proxyPass = "http://localhost:${toString port}";
-      proxyWebsockets = true;
-      extraConfig = ''
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        allow ${ip.tailscale-mypc}/32;
-        allow ${ip.mypc}/32;
-        allow 192.168.65.2/32;
-        allow ${ip.letsnote}/32;
-        deny all;
-      '';
+    locations = {
+      # Public clients can use the `/comfyui` web UI proxy paths (static files
+      # and websocket). The model-control API endpoints below deny all requests.
+      "= /api/models/load/comfyui_auto" = {
+        extraConfig = ''
+          deny all;
+        '';
+      };
+      "= /api/models/unload/comfyui_auto" = {
+        extraConfig = ''
+          deny all;
+        '';
+      };
+      "/" = {
+        proxyPass = "http://localhost:${toString port}";
+        proxyWebsockets = true;
+        extraConfig = ''
+          proxy_set_header Host $host;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header X-Forwarded-Proto $scheme;
+          allow ${ip.tailscale-mypc}/32;
+          allow ${ip.mypc}/32;
+          allow 192.168.65.2/32;
+          allow ${ip.letsnote}/32;
+          deny all;
+        '';
+      };
     };
     listen = [
       {
