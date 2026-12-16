@@ -105,20 +105,6 @@ let
   # llama-swap は「モデルが unload された」ことをプロセス終了でしか判断しないため、
   # /free だけでも docker stop まで行う（順序の理由は llama-swap docs 参照）。
   comfyStop = pkgs.writeShellScript "comfyui-stop" ''
-    set -u
-    url="http://127.0.0.1:${toString port}"
-    # 1. キューが空になるのを待つ（最大60秒）。生成の途中で GPU を奪わない。
-    for _ in $(seq 1 30); do
-      if ${curl} -fsS -m 10 "$url/prompt" 2>/dev/null | ${jq} -e '.queue_remaining == 0' >/dev/null 2>&1; then
-        break
-      fi
-      sleep 2
-    done
-    # 2. モデルを VRAM から下ろす。失敗しても停止は続ける。
-    ${curl} -fsS -m 15 -X POST "$url/free" \
-      -H "Content-Type: application/json" \
-      -d '{"unload_models": true, "free_memory": true}' >/dev/null 2>&1 || true
-    # 3. コンテナを停止 → VRAM は完全に解放される。
     ${docker} stop --timeout 30 comfyui_auto
   '';
 in
