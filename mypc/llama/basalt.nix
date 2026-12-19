@@ -214,11 +214,12 @@ in
       RemainAfterExit = true;
     };
     script = ''
-      mkdir -p /basalt-data/config /basalt-data/config-swift
+      mkdir -p /basalt-data/config /basalt-data/config-swift /basalt-data/config-mistral
       # HOME=/data: engine log と conversation disk tier がここに書かれる
-      chmod 0777 /basalt-data/config /basalt-data/config-swift
+      chmod 0777 /basalt-data/config /basalt-data/config-swift /basalt-data/config-mistral
       install -m 0644 ${./basalt-config.json} /basalt-data/config/basalt_config.json
       install -m 0644 ${./basalt-config-swift.json} /basalt-data/config-swift/basalt_config.json
+      install -m 0644 ${./basalt-config-mistral.json} /basalt-data/config-mistral/basalt_config.json
       # models は llama/default.nix と同じ /var/lib/llama/models (読み取りでマウント)
       for f in ${pack-file} ${pack-file-swift}; do
         ls ${models-dir}/"$f" >/dev/null 2>&1 || echo "pack not found: ${models-dir}/$f"
@@ -238,6 +239,21 @@ in
     # 無活動時 RAM 40GB / VRAM 12GB を速めに返す (globalTTL 300 より短く)
     ttl = 180;
     aliases = [ "qwen3.8-basalt" ];
+  };
+
+  services.llama-swap.settings.models."mistral-5-nano:95b-a7b" = {
+    # hf download jesdga/Mistral-5-Nano-Basalt Mistral-5-Nano-Preview-MXFP4.basalt --local-dir /var/lib/llama/models --dry-run
+    cmd = basaltCmd "/basalt-data/config-mistral";
+    proxyModelName = "mistral-5-nano:95b-a7b";
+    proxy = "http://127.0.0.1:${toString proxy-port}";
+    cmdStop = "${docker} stop --timeout 120 basalt";
+    unloadTimeout = 150;
+    # 無活動時 RAM 40GB / VRAM 12GB を速めに返す (globalTTL 300 より短く)
+    ttl = 180;
+    aliases = [
+      "mistral-5-nano"
+      "nemochonk"
+    ];
   };
 
   services.llama-swap.settings.models."swift1.5-flash-next:125b-a6b-basalt" = {
