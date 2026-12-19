@@ -138,7 +138,7 @@ let
     ];
   };
   # NVIDIA driver のマウント先 (nvidia-container-toolkit: CDI/Mounts)。
-  # v${basalt-version} 系は serve 起動時に NVML と CUDA driver を glibc 標準探索で読み込む
+  # v0.9 系は serve 起動時に NVML と CUDA driver を glibc 標準探索で読み込む
   # ようになったので、CUDA の store path だけで無くこれらのディレクトリも LD に足す。
   nvidia-mount-dirs = "/usr/local/nvidia/lib64:/usr/local/nvidia/lib";
   # アーカイブの binary は /lib64/ld-linux-x86-64.so.2 を interpreter に持つ
