@@ -329,9 +329,7 @@
         }
       ];
       luaConfig.post = ''
-        vim.lsp.handlers["textDocument/publishDiagnostics"] = vim.lsp.with(
-          vim.lsp.diagnostic.on_publish_diagnostics, {virtual_text = false}
-        )
+        vim.diagnostic.config({ virtual_text = false })
         vim.keymap.set("n", "ge", "<Cmd>lua vim.diagnostic.open_float()<CR>")
         vim.keymap.set("n", "g]", "<Cmd>lua vim.diagnostic.goto_next()<CR>")
         vim.keymap.set("n", "g[", "<Cmd>lua vim.diagnostic.goto_prev()<CR>")
