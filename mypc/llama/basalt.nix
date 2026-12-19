@@ -242,6 +242,8 @@ in
   };
 
   services.llama-swap.settings.models."mistral-5-nano:95b-a7b" = {
+    # RAM expert を page-lock するため、reserve を 8 GiB にして余った RAM を
+    # 他プロセスに戻し、超過分を SSD tier にオフロードする (swap 書き込み抑制)。
     # hf download jesdga/Mistral-5-Nano-Basalt Mistral-5-Nano-Preview-MXFP4.basalt --local-dir /var/lib/llama/models --dry-run
     cmd = basaltCmd "/basalt-data/config-mistral";
     proxyModelName = "mistral-5-nano:95b-a7b";

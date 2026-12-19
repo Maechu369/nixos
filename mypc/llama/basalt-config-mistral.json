@@ -6,7 +6,7 @@
     "spec": 4,
     "prefill": "auto",
     "prefill-cpu-share": 0.6,
-    "ram-reserve-mib": 3072,
+    "ram-reserve-mib": 8192,
     "vram-reserve-mib": 300,
     "conversation-cache-disk-mib": 8192
   },
