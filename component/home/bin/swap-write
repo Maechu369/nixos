@@ -1,0 +1,24 @@
+# swap-write — 全 active swap (major:minor label) と RAM の write MiB/s と使用率 % を同一書式行で出す (read, ALL 総計なし). Usage ./swap-write <interval=5> [count=1 ; 0=无限で watch 代用可]
+# swap-write — 各 active swap (major:minor label) と RAM の write MiB/s, used/tot %, 使用増減% を同一書式行で出す。Usage ./swap-write <interval=5> [count=1] ; netdata と異なり HTTP server / Dashboard / API / Exporters なし.
+set -uEeuo pipefail; trap 'printf "swap-write: exit(%d)\n" $? >&2' EXIT ERR
+INTERVAL=${1:-5} COUNT=${2-1}; case ${INTERVAL//./} in *[!0-9]*|'' ) echo usage $0 '[interval] [count]' >&2 ; exit 64;; esac
+get_disk() { gawk -v n="$1" '$3==n{print $1":"$2,$11+0;exit}' /proc/diskstats ; }
+declare -A M # mountpoint -> maj:min (lsblk, for backing fs of swap files)
+read_mounts() { local t m d ; while read -r t m d ; do [[ ${m::1} == '/' ]] && M[$m]=$d ; done <<< "$(lsblk -rno TYPE,MOUNTPOINT,MAJ:MIN 2>/dev/null | sed 's/   */ /g')" ; return 0 ; }
+backing() { local f=$1 p b='' o ; for p in "${!M[@]}"; do [[ $f == "$p"* ]] && (( ${#p}>${#b} )) && { b=$p; o=${M[$p]}; } ; done ; echo "$o" ; return 0 ; }
+key() { gawk -v k="$1" 'BEGIN{split(k,a,":")} $1==a[1]&&$2+0==a[2]{print $11+0;exit}' /proc/diskstats ; }
+
+sample() { local f t sz us o d ; read_mounts; while read -r f t sz us _; do [[ $f == Filename ]] && continue
+  if [[ ${t::4} == part ]]; then echo $(get_disk "${f##*/}") $((us>>10)) $((sz>>10)) "${f##*/}"
+  else o=$(backing "$f") ; echo "$o $(key "$o"|head -n1) $((us>>10)) $((sz>>10)) file:$f" ; fi
+done <<< "$(tail -n +2 /proc/swaps)" ; gawk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END {printf "RAM %d %d %d memory\n", (t-a), int((t-a)/1024), int(t/1024)}' /proc/meminfo ; return 0 ; }
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/swapwrite.XXXXXXXXXX")
+trap 'e=$? ; rm -rf "$DIR" ; (( e > 0 )) && printf "swap-write: exit(%d)\n" $e >&2' EXIT ERR
+seed() { sample > "$DIR/p" ; return 0 ; }
+n=0; seed
+while : ; do sleep "$INTERVAL"; sample > "$DIR/c"
+ gawk -v iv="$INTERVAL" 'FNR==NR { for (i=2;i<=NF;i++) P[$1 SUBSEP i]=$i ; next }
+{ hd=strftime("[%H:%M:%S] ") ; if (!($1 in seen)) { seen[$1]=++n ; key[n]=$1 } ; lab="" ; for (j=5;j<=NF;j++) lab = lab " " $j
+ out[$1] = sprintf("write %+9.2f MiB/s (%d/%d %.1f%%)%s",($2-P[$1 SUBSEP 2])*(($1=="RAM")?1024:512)/iv/1048576,$3+0,$4+0,($4?$3*100/$4:0),lab) }
+END { for (i=n;i>0;i--) printf "%s %s %s\n", hd,key[i],out[key[i]] }' "$DIR/p" "$DIR/c"
+  mv -f $DIR/c $DIR/p ; (( COUNT>0 && ++n>=COUNT )) && break ; done
