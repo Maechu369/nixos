@@ -1,8 +1,8 @@
-# Basalt (jesdga95/basalt v0.9.0) を llama-swap の一モデルとして追加する。
+# Basalt (jesdga95/basalt v${basalt-version}) を llama-swap の一モデルとして追加する。
 # Strata 版 (llama/strata.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
-# イメージはリリース添付の prebuilt archive (basalt-v0.9.0-linux-x64.tar.gz) を
+# イメージはリリース添付の prebuilt archive (basalt-v${basalt-version}-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
 # libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
@@ -15,9 +15,9 @@
 #
 # GSQ-RCO IQ3_XXS (Strata で使っている重文) を流用する変換はソースツリーが要る
 # (archive の tools/ に convert.py は同梱されない):
-#   git clone --depth 1 -b v0.9.0 https://github.com/jesdga95/basalt /srv/basalt-src
+#   git clone --depth 1 -b v${basalt-version} https://github.com/jesdga95/basalt /srv/basalt-src
 #   docker run --rm -v /var/lib/llama/models:/models -v /srv/basalt-src/tools:/tools \
-#     basalt:0.9.0 python /tools/convert/convert.py \
+#     basalt:${basalt-version} python /tools/convert/convert.py \
 #       --gguf /models/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
 #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
 #       --out /models/FN-GSQ-IQ3_XXS.basalt
@@ -138,7 +138,7 @@ let
     ];
   };
   # NVIDIA driver のマウント先 (nvidia-container-toolkit: CDI/Mounts)。
-  # v0.9 系は serve 起動時に NVML と CUDA driver を glibc 標準探索で読み込む
+  # v${basalt-version} 系は serve 起動時に NVML と CUDA driver を glibc 標準探索で読み込む
   # ようになったので、CUDA の store path だけで無くこれらのディレクトリも LD に足す。
   nvidia-mount-dirs = "/usr/local/nvidia/lib64:/usr/local/nvidia/lib";
   # アーカイブの binary は /lib64/ld-linux-x86-64.so.2 を interpreter に持つ
@@ -245,8 +245,8 @@ in
     #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ2_S/*" \
     #     --local-dir /var/lib/llama/models
     #   docker run --rm --entrypoint python --shm-size 8g \
-    #     -v /var/lib/llama/models:/models -v ~/basalt-v0.9.0/tools:/tools \
-    #     basalt:0.9.0 /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
+    #     -v /var/lib/llama/models:/models -v ~/basalt-v${basalt-version}/tools:/tools \
+    #     basalt:${basalt-version} /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
     #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
     #       --out /models/Swift-1.5-Qwen3.8-FN-IQ2_S.basalt --compat-bf16 --force
     #   → 18 sections 76.1 GiB / 522 s (verify_pack.py exit 0)
