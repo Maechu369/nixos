@@ -2,6 +2,7 @@
     "define": {
         "keymap": {
           "C-j": "set-input-mode-hiragana",
+          "X": null,
           "+": "upper-;",
           "*": "upper-:"
         }
