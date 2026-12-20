@@ -1,8 +1,8 @@
-# Basalt (jesdga95/basalt v0.7.2) を llama-swap の一モデルとして追加する。
+# Basalt (jesdga95/basalt v${basalt-version}) を llama-swap の一モデルとして追加する。
 # Strata 版 (llama/strata.nix) と同型: docker run → 127.0.0.1:<host-port> → nginx が
 # Authorization を注入 → llama-swap は proxy 経由で叩く。
 #
-# イメージはリリース添付の prebuilt archive (basalt-v0.7.2-linux-x64.tar.gz) を
+# イメージはリリース添付の prebuilt archive (basalt-v${basalt-version}-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
 # libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
@@ -15,9 +15,9 @@
 #
 # GSQ-RCO IQ3_XXS (Strata で使っている重文) を流用する変換はソースツリーが要る
 # (archive の tools/ に convert.py は同梱されない):
-#   git clone --depth 1 -b v0.7.2 https://github.com/jesdga95/basalt /srv/basalt-src
+#   git clone --depth 1 -b v${basalt-version} https://github.com/jesdga95/basalt /srv/basalt-src
 #   docker run --rm -v /var/lib/llama/models:/models -v /srv/basalt-src/tools:/tools \
-#     basalt:0.7.2 python /tools/convert/convert.py \
+#     basalt:${basalt-version} python /tools/convert/convert.py \
 #       --gguf /models/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf \
 #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
 #       --out /models/FN-GSQ-IQ3_XXS.basalt
@@ -68,7 +68,7 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   basalt-key = "passwordpassword";
-  basalt-version = "0.7.2";
+  basalt-version = "0.10.0";
   basalt-image-name = "basalt:${basalt-version}";
   proxy-port = 18082;
   container-port = 18083;
@@ -98,7 +98,7 @@ let
   #                  libstdc++.so.6 (>= GLIBCXX_3.4.32) libm libgcc_s libc
   basalt-tar = pkgs.fetchurl {
     url = "https://github.com/jesdga95/basalt/releases/download/v${basalt-version}/basalt-v${basalt-version}-linux-x64.tar.gz";
-    sha256 = "sha256-L+oK/d/JX2hgYokFyAAda7HmXkUU/26SPIzCQTRqoE0=";
+    sha256 = "sha256-l3BiDakn0ctubT4KUjXwTzzRLUlFeug3Bg3tCDMlE5I=";
   };
   basalt-tree =
     pkgs.runCommand "basalt-tree"
@@ -137,6 +137,10 @@ let
       pkgs.ffmpeg_7 # 映像入力 (--vision) を使う場合のみ
     ];
   };
+  # NVIDIA driver のマウント先 (nvidia-container-toolkit: CDI/Mounts)。
+  # v0.9 系は serve 起動時に NVML と CUDA driver を glibc 標準探索で読み込む
+  # ようになったので、CUDA の store path だけで無くこれらのディレクトリも LD に足す。
+  nvidia-mount-dirs = "/usr/local/nvidia/lib64:/usr/local/nvidia/lib";
   # アーカイブの binary は /lib64/ld-linux-x86-64.so.2 を interpreter に持つ
   basalt-image = pkgs.dockerTools.streamLayeredImage {
     name = "basalt";
@@ -165,7 +169,7 @@ let
             pkgs.glibc
             pkgs.ffmpeg_7
           ]
-        }"
+        }:${nvidia-mount-dirs}"
       ];
       Entrypoint = [
         "${basalt-tree}/bin/basalt"
@@ -210,11 +214,12 @@ in
       RemainAfterExit = true;
     };
     script = ''
-      mkdir -p /basalt-data/config /basalt-data/config-swift
+      mkdir -p /basalt-data/config /basalt-data/config-swift /basalt-data/config-mistral
       # HOME=/data: engine log と conversation disk tier がここに書かれる
-      chmod 0777 /basalt-data/config /basalt-data/config-swift
+      chmod 0777 /basalt-data/config /basalt-data/config-swift /basalt-data/config-mistral
       install -m 0644 ${./basalt-config.json} /basalt-data/config/basalt_config.json
       install -m 0644 ${./basalt-config-swift.json} /basalt-data/config-swift/basalt_config.json
+      install -m 0644 ${./basalt-config-mistral.json} /basalt-data/config-mistral/basalt_config.json
       # models は llama/default.nix と同じ /var/lib/llama/models (読み取りでマウント)
       for f in ${pack-file} ${pack-file-swift}; do
         ls ${models-dir}/"$f" >/dev/null 2>&1 || echo "pack not found: ${models-dir}/$f"
@@ -236,13 +241,30 @@ in
     aliases = [ "qwen3.8-basalt" ];
   };
 
+  services.llama-swap.settings.models."mistral-5-nano:95b-a7b" = {
+    # RAM expert を page-lock しつつ SSD オフロードを抑えるため、
+    # reserve は 3 GiB にしています。
+    # hf download jesdga/Mistral-5-Nano-Basalt Mistral-5-Nano-Preview-MXFP4.basalt --local-dir /var/lib/llama/models --dry-run
+    cmd = basaltCmd "/basalt-data/config-mistral";
+    proxyModelName = "mistral-5-nano:95b-a7b";
+    proxy = "http://127.0.0.1:${toString proxy-port}";
+    cmdStop = "${docker} stop --timeout 120 basalt";
+    unloadTimeout = 150;
+    # 無活動時 RAM 40GB / VRAM 12GB を速めに返す (globalTTL 300 より短く)
+    ttl = 180;
+    aliases = [
+      "mistral-5-nano"
+      "nemochonk"
+    ];
+  };
+
   services.llama-swap.settings.models."swift1.5-flash-next:125b-a6b-basalt" = {
     # pack 化には元 GGUF が必要 (72.5 GiB、mmproj は上の Qwen3.8 pack と同じファイル):
     #   hf download ukisai/Swift-1.5-Qwen3.8-Flash-Next-GGUF --include "IQ2_S/*" \
     #     --local-dir /var/lib/llama/models
     #   docker run --rm --entrypoint python --shm-size 8g \
-    #     -v /var/lib/llama/models:/models -v ~/basalt-v0.7.2/tools:/tools \
-    #     basalt:0.7.2 /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
+    #     -v /var/lib/llama/models:/models -v ~/basalt-v${basalt-version}/tools:/tools \
+    #     basalt:${basalt-version} /tools/convert/convert.py --gguf /models/IQ2_S/Swift-1.5-Qwen3.8-FN-IQ2_S-00001-of-00002.gguf \
     #       --sections-from /models/Qwen3.8-FN-UD-IQ3_XXS.basalt \
     #       --out /models/Swift-1.5-Qwen3.8-FN-IQ2_S.basalt --compat-bf16 --force
     #   → 18 sections 76.1 GiB / 522 s (verify_pack.py exit 0)

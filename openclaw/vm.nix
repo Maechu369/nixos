@@ -66,9 +66,9 @@ in
       }
     ];
 
-    # デスクトップスタック (Xvnc ソフトウェアレンダリング + ブラウザ) は RAM・CPU を多く消費するため増量した。
+    # デスクトップスタック (Xvnc ソフトウェアレンダリング + ブラウザ) 用に 4 GiB を割り当て、ホストの RAM 圧力を抑える。
     vcpu = 4;
-    mem = 8192;
+    mem = 4096;
 
     writableStoreOverlay = "/var/lib/volumes/openclaw/nix-store.img";
 

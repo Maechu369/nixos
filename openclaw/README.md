@@ -12,7 +12,7 @@ MicroVM (microvm.nix) 上で動作する OpenClaw ホスト. mypc 上では `myp
 
 ## VM (microvm.nis)
 
-- `microvm.vcpu = 4; microvm.mem = 8192` (デスクトップスタックが CPU・メモリを多く消費するため増量済みの状態からの初期値)
+- `microvm.vcpu = 4; microvm.mem = 4096` (ホストの RAM 圧力を抑えるため 4 GiB に設定)
 - tap インターフェース (`vm-openclaw`, MAC `mac.nix`), 静的アドレス `192.168.65.2/24`
 - 永続ボリューム `/var/lib` と `/home/openclaw`, store overlay 用 kernel module (overlay)
 
