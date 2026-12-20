@@ -6,6 +6,7 @@
     "define": {
         "keymap": {
             "@": "set-input-mode-katakana",
+            "X": null,
             "q": null,
             "C-q": null,
             "Q": "start-preedit insert-kana-ん"
