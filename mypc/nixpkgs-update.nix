@@ -71,7 +71,9 @@ in
     };
     path = with pkgs; [
       gnugrep
+      gawk
       git
+      git-secrets
       nix
       nixos-rebuild
     ];
