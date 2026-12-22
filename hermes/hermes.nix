@@ -3,11 +3,11 @@
 { pkgs, hermes-agent, ... }:
 
 let
-  # The upstream package metadata currently reports 0.0.0 even for the v0.23.6
-  # tag. Override the package version so the CLI and install stamp identify the
+  # The upstream package metadata still reports 0.0.0 for the v1.0.8 tag.
+  # Override the package version so the CLI and install stamp identify the
   # actual release; no secrets are placed in the Nix configuration.
   hermesPackage = hermes-agent.packages.x86_64-linux.messaging.override {
-    version = "0.23.6";
+    version = "1.0.8";
   };
 in
 {
@@ -89,7 +89,7 @@ in
         enabled = true;
         host = "192.168.65.2";
         port = 9120;
-        public_url = "https://openclaw.home.arpa";
+        public_url = "https://hermes.home.arpa";
       };
     };
 
