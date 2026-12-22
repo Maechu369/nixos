@@ -71,7 +71,9 @@ in
     };
     path = with pkgs; [
       gnugrep
+      gawk
       git
+      git-secrets
       nix
       nixos-rebuild
     ];
@@ -107,6 +109,14 @@ in
 
       # 4. lock file を最新の入力に更新する
       nix flake update --flake ${worktree}
+
+      # .pre-commit-config.yaml は .gitignore されているため、worktree には
+      # 通常は存在しない。flake の devShell の shellHook が生成と hook の
+      # インストールも行うので、commit 前に実行する
+      if [ ! -f .pre-commit-config.yaml ]; then
+        echo ".pre-commit-config.yaml を flake から生成します"
+        nix develop . --command true
+      fi
 
       # 5. 3 と 4 の両方に更新が無ければ 6 以降をスキップする
       lock_changed=0
