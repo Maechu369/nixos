@@ -10,7 +10,7 @@
     ../component/locale.nix
     ./vm.nix
     ./gui.nix
-    ./application.nix
+    ./hermes.nix
   ];
 
   networking.hostName = "openclaw";

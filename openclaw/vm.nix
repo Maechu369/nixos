@@ -77,7 +77,7 @@ in
         autoCreate = true;
         mountPoint = "/var/lib";
         image = "/var/lib/volumes/openclaw/var-lib.img";
-        size = 1024;
+        size = 24576;
       }
       {
         autoCreate = true;
