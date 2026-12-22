@@ -10,18 +10,18 @@
 |--------|------|------|
 | `mypc` | メイン環境 (デスクトップ) | AMD CPU, NVIDIA GPU, ZFS, KDE Plasma 6 |
 | `letsnote` | ノートPC | Intel CPU, KDE Plasma 6 |
-| `openclaw` | MicroVMホスト (Openclaw) | microvm.nix. mypc 上で `microvm.vms.openclaw` として起動 |
+| `hermes` | MicroVMホスト (Hermes Agent) | microvm.nix. mypc 上で `microvm.vms.hermes` として起動 |
 | `iso` | インストールISOイメージ | 最小構成 |
 | `minimum` | 最小限のデスクトップ | KDE Plasma 5, 検証用 |
 
 ## 設計方針
 
-- `component/` — 共有モジュール. `mypc` と `letsnote` が `config.nix` から `../component` (= `component/default.nix`) を導入し、必要な `component/*.nix` を個別import. `iso` / `minimum` / `openclaw` は component をimportしない独立設定
+- `component/` — 共有モジュール. `mypc` と `letsnote` が `config.nix` から `../component` (= `component/default.nix`) を導入し、必要な `component/*.nix` を個別import. `iso` / `minimum` / `hermes` は component をimportしない独立設定
 - `component/desktop/` — デスクトップ環境関連. デスクトップhostでのみimport
 - `component/home/` — home-managerの共有モジュール群 (mypc / letsnote の `home.nix` が import)
 - `mypc/*.nix` / `letsnote/*.nix` — 各ホスト固有の設定
-- `mypc/containers/` — NixOSコンテナ (gitea, searxng, files) と各サービスの nginx virtualHost (ACME) + NAT. `mypc/containers/openclaw.nix` はコンテナではなく openclaw MicroVM へのリバースプロキシ
-- `openclaw/` — MicroVMホスト
+- `mypc/containers/` — NixOSコンテナ (gitea, searxng, files) と各サービスの nginx virtualHost (ACME) + NAT. `mypc/containers/hermes.nix` はコンテナではなく hermes MicroVM へのリバースプロキシ
+- `hermes/` — MicroVMホスト
 
 flake inputsのうち用途が名前から分からないもの: `microvm` (MicroVM仮想化), `oh-my-pi` (ompコーディングエージェントのhome-managerモジュール), `xremap` (キーリマップ).
 

@@ -84,7 +84,7 @@
         ./letsnote
         ./iso
         ./minimum
-        ./openclaw
+        ./hermes
         inputs.git-hooks-nix.flakeModule
       ];
       perSystem =

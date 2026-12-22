@@ -89,7 +89,7 @@ in
         enabled = true;
         host = "192.168.65.2";
         port = 9120;
-        public_url = "https://openclaw.home.arpa";
+        public_url = "https://hermes.home.arpa";
       };
     };
 

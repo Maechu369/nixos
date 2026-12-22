@@ -61,7 +61,7 @@ in
     interfaces = [
       {
         type = "tap";
-        id = "vm-openclaw";
+        id = "vm-hermes";
         inherit mac;
       }
     ];
@@ -70,6 +70,7 @@ in
     vcpu = 4;
     mem = 4096;
 
+    # Reuse the existing images so the VM rename does not discard data.
     writableStoreOverlay = "/var/lib/volumes/openclaw/nix-store.img";
 
     volumes = [

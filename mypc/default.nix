@@ -50,7 +50,7 @@ in
         };
       }
       {
-        microvm.vms."openclaw".flake = self;
+        microvm.vms."hermes".flake = self;
       }
       sops-nix.nixosModules.sops
     ];

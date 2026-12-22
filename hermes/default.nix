@@ -8,7 +8,7 @@ let
     ;
 in
 {
-  flake.nixosConfigurations.openclaw = nixpkgs.lib.nixosSystem {
+  flake.nixosConfigurations.hermes = nixpkgs.lib.nixosSystem {
     system = "x86_64-linux";
     specialArgs = {
       inherit hermes-agent;

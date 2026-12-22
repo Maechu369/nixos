@@ -1,7 +1,7 @@
 { ip, ... }:
 let
   localAddress = "192.168.65.2";
-  domain = "openclaw.home.arpa";
+  domain = "hermes.home.arpa";
 in
 {
   services.nginx.virtualHosts."${domain}" = {

@@ -1,6 +1,6 @@
-# openclaw
+# hermes
 
-MicroVM (microvm.nix) 上で動作する OpenClaw ホスト. mypc 上では `mypc/default.nis` の `microvm.vms.openclaw.flake = self` で起動し、`mypc/containers/openclaw.nis` が `openclaw.home.arpa` をリバースプロキシする.
+MicroVM (microvm.nix) 上で動作する Hermes Agent ホスト. mypc 上では `mypc/default.nis` の `microvm.vms.hermes.flake = self` で起動し、`mypc/containers/hermes.nix` が `hermes.home.arpa` をリバースプロキシする.
 
 設定はドメイン別モジュールへ分割し, ルートモジュール (config.nix) の `imports` で読み込む. 共有コンポーネント (タイムゾーン/ロケール/フォント) は上位リポジトリの `../component/locale.nis` にある.
 
@@ -13,8 +13,9 @@ MicroVM (microvm.nix) 上で動作する OpenClaw ホスト. mypc 上では `myp
 ## VM (microvm.nis)
 
 - `microvm.vcpu = 4; microvm.mem = 4096` (ホストの RAM 圧力を抑えるため 4 GiB に設定)
-- tap インターフェース (`vm-openclaw`, MAC `mac.nix`), 静的アドレス `192.168.65.2/24`
+- tap インターフェース (`vm-hermes`, MAC `mac.nix`), 静的アドレス `192.168.65.2/24`
 - 永続ボリューム `/var/lib` と `/home/openclaw`, store overlay 用 kernel module (overlay)
+- VM rename後も、既存の `openclaw` ユーザー・`/home/openclaw`・`/var/lib/volumes/openclaw` のイメージは、データとrollback保護のため維持します
 
 ## GUI デスクトップ (:1) による閲覧・操作
 
@@ -23,7 +24,7 @@ microVM に PCI グラフィクスデバイスも KMS も無いため, TigerVNC 
 - `gui.nix` — x-vnc.service (:5901), x-session (Openbox, JP 配列読込, DPMS/スクリーンセーバ無効化), novnc-web (:6080), hardware.opengl による software GL
 - 初期 VNC パスワードは `"openclaw"` (初回のみ `/root/.vnc/passwd` に自動生成)
 
-## OpenClaw アプリケーション (`application.nis`)
+## レガシー OpenClaw アプリケーション (rollback用)
 
 - insecure package (`openclaw-2026.10.5`) を隔離された microVM 内でのみ許容する
 - gateway サービス (`systemd.services.openclaw`) — `DISPLAY=:1` + PATH にデスクトップ操作用ツール (xdotool/scrot/xclip) 付き; OpenClaw API :18789, root SSH 公開鍵のみログイン可
