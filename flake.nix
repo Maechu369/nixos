@@ -46,6 +46,9 @@
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep Hermes' own locked nixpkgs and build inputs. Following the host's
+    # newer nixpkgs makes its patchelf patch fail to apply.
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.8";
     oh-my-pi = {
       url = "github:can1357/oh-my-pi";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -81,7 +84,7 @@
         ./letsnote
         ./iso
         ./minimum
-        ./openclaw
+        ./hermes
         inputs.git-hooks-nix.flakeModule
       ];
       perSystem =

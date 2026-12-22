@@ -7,7 +7,7 @@
       enable = true;
       internalInterfaces = [
         "ve-*"
-        "vm-openclaw"
+        "vm-hermes"
       ];
       externalInterface = "enp5s0";
       enableIPv6 = false;
@@ -20,15 +20,15 @@
       filterForward = true;
       trustedInterfaces = [
         "ve-*"
-        "vm-openclaw"
+        "vm-hermes"
       ];
       extraForwardRules = ''
-        iifname { "vm-openclaw" } oifname { "ve-searxng" } accept
+        iifname { "vm-hermes" } oifname { "ve-searxng" } accept
         iifname { "docker0" } accept
       '';
     };
     interfaces = {
-      "vm-openclaw" = {
+      "vm-hermes" = {
         ipv4.addresses = [
           {
             address = "192.168.65.1";
@@ -42,6 +42,6 @@
     ./gitea
     ./searxng
     ./files
-    ./openclaw.nix
+    ./hermes.nix
   ];
 }
