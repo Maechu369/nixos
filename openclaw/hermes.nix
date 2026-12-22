@@ -67,6 +67,8 @@ in
       fallback_model = [ ];
       fallback_providers = [ ];
       compression.enabled = true;
+      # Use the Chromium package already installed in the microVM.
+      browser.executable_path = "${pkgs.chromium}/bin/chromium";
       plugins.enabled = [
         "agent-importers"
         "hermes-mobile-app-connector"
