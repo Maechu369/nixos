@@ -67,6 +67,9 @@ in
       fallback_model = [ ];
       fallback_providers = [ ];
       compression.enabled = true;
+      # Global YOLO mode: skip dangerous-command approval prompts.
+      # Hard blocklists and secret redaction remain enabled.
+      approvals.mode = "off";
       # Use the Chromium package already installed in the microVM.
       browser.executable_path = "${pkgs.chromium}/bin/chromium";
       plugins.enabled = [
