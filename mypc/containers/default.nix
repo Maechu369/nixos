@@ -24,7 +24,7 @@
       ];
       extraForwardRules = ''
         iifname { "vm-hermes" } oifname { "ve-searxng" } accept
-        iifname { "vm-hermes" } oifname { "ve-gitea" } tcp dport { 22, 3000 } accept
+        iifname { "vm-hermes" } oifname { "ve-gitea" } tcp dport 3000 accept
         iifname { "docker0" } accept
       '';
     };
