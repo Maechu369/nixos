@@ -68,7 +68,7 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   basalt-key = "passwordpassword";
-  basalt-version = "0.10.0";
+  basalt-version = "0.11.0";
   basalt-image-name = "basalt:${basalt-version}";
   proxy-port = 18082;
   container-port = 18083;
@@ -98,7 +98,7 @@ let
   #                  libstdc++.so.6 (>= GLIBCXX_3.4.32) libm libgcc_s libc
   basalt-tar = pkgs.fetchurl {
     url = "https://github.com/jesdga95/basalt/releases/download/v${basalt-version}/basalt-v${basalt-version}-linux-x64.tar.gz";
-    sha256 = "sha256-l3BiDakn0ctubT4KUjXwTzzRLUlFeug3Bg3tCDMlE5I=";
+    sha256 = "sha256-OTJQ0MIOd+ZIZ/se3BG5cD1dMdTqEpNDtQAHBRWFT9w=";
   };
   basalt-tree =
     pkgs.runCommand "basalt-tree"
