@@ -4,7 +4,7 @@
 #
 # イメージはリリース添付の prebuilt archive (basalt-v${basalt-version}-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
-# libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
+# libstdc++、glibc の loader、Python 3.14 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
 #
 # ── 初回 ──────────────────────────────────────────────────────────
@@ -113,27 +113,17 @@ let
         tar xzf ${basalt-tar} -C $out --strip-components=1
         # bin/basalt serve は "<install root>/.venv/bin/python" をサーバーに使う
         mkdir -p $out/.venv/bin
-        ln -s ${pkgs.python312}/bin/python3.12 $out/.venv/bin/python
+        ln -s ${pkgs.python314}/bin/python3.14 $out/.venv/bin/python
       '';
-  # Tests are not needed in the runtime image. In particular, their dependencies
-  # can include packages that do not support Python 3.12 (tqdm -> dask -> sphinx).
-  # pypdf also puts its documentation dependencies in nativeBuildInputs, so remove
-  # those explicitly instead of evaluating them for this Python version.
-  basalt-py = pkgs.python312.withPackages (ps: [
+  basalt-py = pkgs.python314.withPackages (ps: [
     ps.numpy
     ps.jinja2
     ps.markupsafe
     ps.regex
     ps.pyyaml
-    (ps.tqdm.overridePythonAttrs (_: {
-      doCheck = false;
-    }))
+    ps.tqdm
     ps.pillow
-    (ps.pypdf.overridePythonAttrs (_: {
-      doCheck = false;
-      nativeBuildInputs = [ ];
-      outputs = [ "out" ];
-    }))
+    ps.pypdf
     ps.psutil
   ]);
   basalt-rt = pkgs.symlinkJoin {
@@ -159,7 +149,7 @@ let
       basalt-tree
       basalt-rt
       basalt-py
-      pkgs.python312
+      pkgs.python314
       pkgs.coreutils
     ];
     extraCommands = ''
@@ -169,7 +159,7 @@ let
       Env = [
         "PATH=${basalt-tree}/bin:/bin" # streamLayeredImage は中身を store path に置く
         "HOME=/data"
-        "PYTHONPATH=${basalt-py}/lib/python3.12/site-packages"
+        "PYTHONPATH=${basalt-py}/lib/python3.14/site-packages"
         "LD_LIBRARY_PATH=${
           lib.makeLibraryPath [
             pkgs.cudaPackages.cuda_cudart
