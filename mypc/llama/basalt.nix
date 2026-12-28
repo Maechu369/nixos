@@ -115,15 +115,25 @@ let
         mkdir -p $out/.venv/bin
         ln -s ${pkgs.python312}/bin/python3.12 $out/.venv/bin/python
       '';
+  # Tests are not needed in the runtime image. In particular, their dependencies
+  # can include packages that do not support Python 3.12 (tqdm -> dask -> sphinx).
+  # pypdf also puts its documentation dependencies in nativeBuildInputs, so remove
+  # those explicitly instead of evaluating them for this Python version.
   basalt-py = pkgs.python312.withPackages (ps: [
     ps.numpy
     ps.jinja2
     ps.markupsafe
     ps.regex
     ps.pyyaml
-    ps.tqdm
+    (ps.tqdm.overridePythonAttrs (_: {
+      doCheck = false;
+    }))
     ps.pillow
-    ps.pypdf
+    (ps.pypdf.overridePythonAttrs (_: {
+      doCheck = false;
+      nativeBuildInputs = [ ];
+      outputs = [ "out" ];
+    }))
     ps.psutil
   ]);
   basalt-rt = pkgs.symlinkJoin {
