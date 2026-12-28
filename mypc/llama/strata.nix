@@ -13,7 +13,7 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   strata-key = "passwordpassword";
-  strata-image = "ghcr.io/niko1221/strata:0.2.28-cuda13";
+  strata-image = "ghcr.io/niko1221/strata:0.2.42-cuda13";
   proxy-port = 18080;
   container-port = 18081;
   strataCommon = {

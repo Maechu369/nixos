@@ -24,8 +24,11 @@ in
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        allow 100.64.0.0/10;
+        allow ${ip.tailscale-mypc}/32;
+        allow ${ip.mypc}/32;
         allow ${ip.letsnote}/32;
+        # Hermes microVM can use the Gitea API and Git HTTP(S) endpoint.
+        allow 192.168.65.2/32;
         deny all;
       '';
     };

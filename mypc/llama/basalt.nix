@@ -4,7 +4,7 @@
 #
 # イメージはリリース添付の prebuilt archive (basalt-v${basalt-version}-linux-x64.tar.gz) を
 # 展開したもの。CUDA 13 ランタイム (libcudart / libcublas / libcublasLt)、
-# libstdc++、glibc の loader、Python 3.12 + サーバーの依存を nixpkgs から乗せる。
+# libstdc++、glibc の loader、Python 3.14 + サーバーの依存を nixpkgs から乗せる。
 # nvcc ビルドはしない (Dockerfile 経由のビルドは 20〜40 分かかった)。
 #
 # ── 初回 ──────────────────────────────────────────────────────────
@@ -68,7 +68,7 @@
 let
   docker = lib.getExe' pkgs.docker "docker";
   basalt-key = "passwordpassword";
-  basalt-version = "0.10.0";
+  basalt-version = "0.11.0";
   basalt-image-name = "basalt:${basalt-version}";
   proxy-port = 18082;
   container-port = 18083;
@@ -98,7 +98,7 @@ let
   #                  libstdc++.so.6 (>= GLIBCXX_3.4.32) libm libgcc_s libc
   basalt-tar = pkgs.fetchurl {
     url = "https://github.com/jesdga95/basalt/releases/download/v${basalt-version}/basalt-v${basalt-version}-linux-x64.tar.gz";
-    sha256 = "sha256-l3BiDakn0ctubT4KUjXwTzzRLUlFeug3Bg3tCDMlE5I=";
+    sha256 = "sha256-OTJQ0MIOd+ZIZ/se3BG5cD1dMdTqEpNDtQAHBRWFT9w=";
   };
   basalt-tree =
     pkgs.runCommand "basalt-tree"
@@ -113,9 +113,9 @@ let
         tar xzf ${basalt-tar} -C $out --strip-components=1
         # bin/basalt serve は "<install root>/.venv/bin/python" をサーバーに使う
         mkdir -p $out/.venv/bin
-        ln -s ${pkgs.python312}/bin/python3.12 $out/.venv/bin/python
+        ln -s ${pkgs.python314}/bin/python3.14 $out/.venv/bin/python
       '';
-  basalt-py = pkgs.python312.withPackages (ps: [
+  basalt-py = pkgs.python314.withPackages (ps: [
     ps.numpy
     ps.jinja2
     ps.markupsafe
@@ -149,7 +149,7 @@ let
       basalt-tree
       basalt-rt
       basalt-py
-      pkgs.python312
+      pkgs.python314
       pkgs.coreutils
     ];
     extraCommands = ''
@@ -159,7 +159,7 @@ let
       Env = [
         "PATH=${basalt-tree}/bin:/bin" # streamLayeredImage は中身を store path に置く
         "HOME=/data"
-        "PYTHONPATH=${basalt-py}/lib/python3.12/site-packages"
+        "PYTHONPATH=${basalt-py}/lib/python3.14/site-packages"
         "LD_LIBRARY_PATH=${
           lib.makeLibraryPath [
             pkgs.cudaPackages.cuda_cudart
